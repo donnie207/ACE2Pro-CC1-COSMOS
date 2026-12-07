@@ -12,6 +12,8 @@ Independent add-on for the Elegoo Centauri Carbon 1 and one Anycubic ACE 2 Pro (
 - Anycubic KS1/K3 USB-to-RS485 adapter. Repin the original CANVAS cable at its mainboard-side connector only; the adapter itself is not repinned.
 - The native CANVAS feeder must be disabled and must not operate alongside the ACE. The CANVAS toolhead board and its sensor remain required.
 
+**Printable hub mounting adapter:** For attaching the Anycubic four-to-one filament merger to the original external CC1 filament sensor, see the [printable hub adapter on Printables](https://www.printables.com/model/1820714-anycubic-filament-hub-to-elegoo-centauri-carbon-fi), referenced in [Shawn's original CosmoACE AFC project](https://github.com/shawn-makes-stuff/cosmoace_afc). Thanks to Shawn for sharing this hardware solution and the original integration work. The model is provided by its original source under its own terms; no model files are redistributed here.
+
 The supported filament path is:
 
 ```text

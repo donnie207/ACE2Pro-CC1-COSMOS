@@ -12,6 +12,8 @@
 - Anycubic KS1/K3 USB-to-RS485 adapter and original CANVAS cable repinned at its mainboard-side connector only.
 - Native CANVAS feeder disabled.
 
+**Printable hub mounting adapter:** For attaching the Anycubic four-to-one filament merger to the original external CC1 filament sensor, see the [printable hub adapter on Printables](https://www.printables.com/model/1820714-anycubic-filament-hub-to-elegoo-centauri-carbon-fi), referenced in [Shawn's original CosmoACE AFC project](https://github.com/shawn-makes-stuff/cosmoace_afc). Thanks to Shawn for sharing this hardware solution and the original integration work. The model is provided by its original source under its own terms; no model files are redistributed here.
+
 **Hardware modification is required.** A stock CC1 without the CANVAS toolhead board is not supported. The original CANVAS cable must be repinned at the mainboard-side connector before use with the ACE adapter. Do not repin the adapter itself or the other end of the CANVAS cable. Verify the connector pinout and electrical compatibility with both devices powered off and disconnected before wiring. The software does not perform hardware modifications. Follow the [CANVAS port wiring diagram and pin mapping](../ACE_2_9_0_Final/README.md#canvas-port-wiring) before connecting the adapter.
 
 Read the full [English installation guide](../ACE_2_9_0_Final/README.md). Confirm the mechanical installation, sensor wiring and filament path match the supported configuration before installing. Do not infer a wiring diagram or hardware specification from the software alone.
