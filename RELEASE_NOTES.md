@@ -13,7 +13,7 @@ Independent community add-on for the Elegoo Centauri Carbon 1 and one Anycubic A
 
 ## Required hardware
 
-A CC1 fitted with the CANVAS toolhead board, its pre-gear filament sensor, the original external CC1 filament sensor, a four-to-one filament merger, and an adapted internal CANVAS port connection for the Anycubic KS1/K3 USB-to-RS485 converter is required. The native CANVAS feeder must be disabled. Hardware prerequisites are detailed in the [installation guide](ACE_2_9_0_Final/README.md).
+A CC1 fitted with the CANVAS toolhead board, its pre-gear filament sensor, the original external CC1 filament sensor, a four-to-one filament merger, and an Anycubic KS1/K3 USB-to-RS485 adapter, and the original CANVAS cable repinned at its mainboard-side connector only is required. The native CANVAS feeder must be disabled. Hardware prerequisites are detailed in the [installation guide](ACE_2_9_0_Final/README.md).
 
 ## Installation
 
