@@ -87,3 +87,7 @@ No individual support, bug fixes, feature requests, future updates or compatibil
 Software license: GNU GPL version 3; see [LICENSE](LICENSE) and [source origins and licensing](ACE_2_9_0_Final/THIRD_PARTY.md).
 
 Thanks to [OpenCentauri/COSMOS](https://github.com/OpenCentauri/cosmos), [AFCProject](https://github.com/AFCProject/AFC-Klipper-Add-On), [CosmoACE AFC](https://github.com/shawn-makes-stuff/cosmoace_afc), [multiACE](https://github.com/decay71/multiACE), Kalico, Fluidd, Mainsail and OrcaSlicer contributors. The installed upstream application distributions are not bundled in the add-on. The [factory catalog](docs/CATALOG.md) and [catalog data license notice](docs/CATALOG_LICENSE.md) describe the separate Orca-derived data, attribution and applicable rights.
+
+### AI-assisted development
+
+This project was developed with extensive assistance from OpenAI's ChatGPT, including code development, debugging, software testing, documentation and release preparation. Hardware testing and final decisions were carried out by the project maintainer.
