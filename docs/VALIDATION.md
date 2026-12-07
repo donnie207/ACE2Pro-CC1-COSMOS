@@ -44,7 +44,11 @@ The factory catalog was revised to use the pinned OrcaSlicer snapshot before pub
 
 The native HTML select controls in ACE dialogs now explicitly follow the Mainsail dialog's light or dark colour scheme, with matching option backgrounds and inherited text colour. The change is scoped to the Mainsail adapter; Fluidd styling and all JavaScript and calibration logic are unchanged.
 
-A Chromium regression test using the original Mainsail 2.19.0 Vue/Vuetify runtime and stylesheets, the unchanged release loader, and simulated Moonraker status opened the supply-length calibration dialog in each theme before and after the CSS change. Before the fix, the select colour scheme was `normal` with transparent option backgrounds. After the fix, both themes produced matching explicit colour schemes and option colours/backgrounds. Selection of the equal-length setting and lane succeeded; no printer commands were sent. The native expanded popup has not yet been visually verified in a browser connected to the physical printer. The physical printer test of the correction remains pending.
+A Chromium regression test using the original Mainsail 2.19.0 Vue/Vuetify runtime and stylesheets, the unchanged release loader, and simulated Moonraker status opened the supply-length calibration dialog in each theme before and after the CSS change. Before the fix, the select colour scheme was `normal` with transparent option backgrounds. After the fix, both themes produced matching explicit colour schemes and option colours/backgrounds. Selection of the equal-length setting and lane succeeded; no printer commands were sent. 
+
+### Physical printer verification — passed (2026-12-07)
+
+The current 2.9.0 package was downloaded from the private release-preparation repository and transferred to the physical CC1. The installer check identified an existing 2.9.0 installation and selected `Mode: same version`. The update succeeded. The expanded supply-length calibration dropdown in Mainsail was visually checked in both light and dark colour schemes; the option text was readable in both. This confirms the Mainsail dropdown colour correction in actual use. No new calibration or print test is claimed by this verification. The anonymous public Git clone remains unverified.
 
 ## Limits
 
