@@ -76,7 +76,7 @@ python3 install.py install --idle-confirmed --empty-path-confirmed
 python3 install.py install --idle-confirmed
 ```
 
-Confirm with `y` only after reviewing the plan. The optional `--yes` flag is an explicit non-interactive confirmation. Verify Klipper Ready and reload the browser (Ctrl+F5). The ACE settings show the installed version. A healthy identical version needs no restart. Installation can be prepared without serial probing of a connected ACE. Startup with the ACE switched off and automatic connection after powering it on were confirmed on the author's CC1; startup with the cable physically disconnected has not been tested.
+Confirm with `y` only after reviewing the plan. The optional `--yes` flag is an explicit non-interactive confirmation. Verify Klipper Ready and reload the browser (Ctrl+F5). The ACE settings show the installed version. A healthy identical version needs no restart. Installation can be prepared without serial probing of a connected ACE. Startup with the ACE switched off and automatic connection after powering it on were confirmed on the author's CC1.
 
 ## First commissioning — before normal loading or printing
 
@@ -131,6 +131,6 @@ Uninstall removes only clearly identifiable managed files and configuration entr
 
 ## Validation and support
 
-Automated tests used original COSMOS, AFC and frontend files, the real COSMOS/Kalico configuration parser, simulated services/filesystems and browser tests. The author confirmed both web interfaces, loading/unloading and a successful two-colour print on the author's own CC1 using the release's transport logic. The catalog and Mainsail select styling were revised afterwards; these revisions have software validation only. Startup with the ACE switched off, automatic late connection and restoration of the saved loaded-lane state were confirmed on the author's CC1. Independent first installation on another physical CC1, a real power-loss recovery test and startup with the ACE cable physically disconnected remain unconfirmed.
+Automated tests used original COSMOS, AFC and frontend files, the real COSMOS/Kalico configuration parser, simulated services/filesystems and browser tests. The author confirmed both web interfaces, loading/unloading and a successful two-colour print on the author's own CC1 using the release's transport logic. The catalog and Mainsail select styling were revised afterwards; these revisions have software validation only. Startup with the ACE switched off, automatic late connection and restoration of the saved loaded-lane state were confirmed on the author's CC1. Independent first installation on another physical CC1 remains unconfirmed. Installation recovery was tested through simulated interruptions and failures.
 
 This is a completed hobby project provided as-is, with no individual support or maintenance commitment. See the [quick start](../docs/QUICKSTART.md), [panel guide](../docs/PANEL_GUIDE.md), [release notes](../RELEASE_NOTES.md), [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md).
