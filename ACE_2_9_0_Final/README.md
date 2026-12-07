@@ -4,8 +4,26 @@ Independent add-on for the Elegoo Centauri Carbon 1 and one Anycubic ACE 2 Pro (
 
 ## Requirements
 
+### Required hardware
+
+- Elegoo Centauri Carbon 1 fitted with the CANVAS toolhead board and its functioning pre-gear filament sensor. The tested toolhead sensor input is `!hotend:PB2`.
+- Retain the original external, frame-mounted CC1 filament sensor. It is connected to its original mainboard input (`PC0`) and serves as the AFC hub sensor in this integration.
+- One Anycubic ACE 2 Pro (four lanes), with a four-to-one filament merger directly upstream of the external filament sensor. Retain the PTFE path from that sensor to the toolhead.
+- Anycubic KS1/K3 USB-to-RS485 converter connected via the adapted internal CANVAS port (repinned connection in the tested hardware setup).
+- The native CANVAS feeder must be disabled and must not operate alongside the ACE. The CANVAS toolhead board and its sensor remain required.
+
+The supported filament path is:
+
+```text
+ACE 2 Pro (4 lanes) -> 4-to-1 merger -> original external CC1 sensor
+                    -> PTFE tube -> CANVAS pre-gear sensor -> extruder
+```
+
+**Hardware modification is required.** A stock CC1 without the CANVAS toolhead board is not supported. The internal CANVAS port connection must be adapted for the ACE adapter before use. Verify the connector pinout and electrical compatibility with both devices powered off and disconnected before wiring. This software package does not perform hardware modifications or provide a verified pin-by-pin wiring diagram.
+
+### Software and installation prerequisites
+
 - COSMOS 26.11.0, its supported native AFC 1.2.16 files, Fluidd 1.38.1 or the supported CC1 Mainsail 2.19.0 build.
-- COSMOS CANVAS toolhead and matching sensors. The native CANVAS feeder must not be active at the same time.
 - Root SSH, Python 3, Git, and working internet access, DNS and HTTPS for the download.
 - Completely idle printer (no printing, pause, movement or calibration). Remove all filament from the path before first installation or uninstall.
 - Other firmware/AFC versions, foreign or hybrid feeder installations and ambiguous configuration conflicts are not automatically migrated. Do not bypass compatibility checks.

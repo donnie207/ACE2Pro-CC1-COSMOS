@@ -1,6 +1,16 @@
 # Quick start
 
-**Supported baseline:** Elegoo Centauri Carbon 1, one Anycubic ACE 2 Pro (four lanes), COSMOS 26.11.0, native AFC 1.2.16, Fluidd 1.38.1 or supported CC1 Mainsail 2.19.0, CANVAS toolhead and matching sensors. The native CANVAS feeder must not be active at the same time. This is not a firmware installer. Other hardware and firmware combinations are not supported by this release.
+**Supported software baseline:** COSMOS 26.11.0, native AFC 1.2.16, Fluidd 1.38.1 or supported CC1 Mainsail 2.19.0. This is not a firmware installer. Other hardware and firmware combinations are not supported by this release.
+
+**Required hardware before installation:**
+
+- CC1 with a retrofitted CANVAS toolhead board and functional pre-gear filament sensor.
+- Original external CC1 filament sensor retained and connected as the AFC hub sensor.
+- One Anycubic ACE 2 Pro (four lanes), with a four-to-one merger before the external sensor.
+- Adapted internal CANVAS port connection for the Anycubic KS1/K3 USB-to-RS485 converter (repinned connection in the tested setup).
+- Native CANVAS feeder disabled.
+
+**Hardware modification is required.** A stock CC1 without the CANVAS toolhead board is not supported. The internal CANVAS port connection must be adapted for the ACE adapter before use. Verify the connector pinout and electrical compatibility with both devices powered off and disconnected before wiring. This software package does not perform hardware modifications or provide a verified pin-by-pin wiring diagram.
 
 Read the full [English installation guide](../ACE_2_9_0_Final/README.md). Confirm the mechanical installation, sensor wiring and filament path match the supported configuration before installing. Do not infer a wiring diagram or hardware specification from the software alone.
 

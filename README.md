@@ -6,6 +6,25 @@
 
 This project enables one Anycubic ACE 2 Pro (four lanes) on a CC1 using the native AFC integration in COSMOS. It extends the existing AFC widget in both Fluidd and Mainsail rather than replacing the original printer software.
 
+## Supported system
+
+| Component | Supported baseline |
+| --- | --- |
+| Printer | Elegoo Centauri Carbon 1 |
+| Filament changer | Anycubic ACE 2 Pro, one unit |
+| Firmware | COSMOS 26.11.0 |
+| AFC | Native 1.2.16 shipped with the supported COSMOS build |
+| Web interface | Fluidd 1.38.1 or supported CC1 Mainsail 2.19.0 |
+| CANVAS toolhead | Retrofitted CANVAS toolhead board with a working pre-gear filament sensor |
+| External filament sensor | Original CC1 frame-mounted filament sensor, retained and wired as the AFC hub sensor |
+| Filament path | Four-to-one filament merger upstream of the original external sensor |
+| ACE connection | Adapted internal CANVAS port connection for the Anycubic KS1/K3 USB-to-RS485 converter (repinned connection in the tested setup) |
+| Native CANVAS feeder | Disabled; must not operate alongside the ACE |
+
+**Hardware modification is required.** A stock CC1 without the CANVAS toolhead board is not supported. The internal CANVAS port connection must be adapted for the ACE adapter before use. Verify the connector pinout and electrical compatibility with both devices powered off and disconnected before wiring. This software package does not perform hardware modifications or provide a verified pin-by-pin wiring diagram.
+
+Other versions and hardware combinations are not claimed to be compatible. COSMOS is a resource-constrained system; do not bypass the installer's compatibility checks.
+
 ## Web interfaces
 
 The ACE integration extends the native AFC card in both supported web interfaces. The following screenshots show the same physical printer using Fluidd and Mainsail.
@@ -21,19 +40,6 @@ The ACE integration extends the native AFC card in both supported web interfaces
 See the [illustrated panel guide](docs/PANEL_GUIDE.md) for the action menu, filament management, settings, calibration dialogs and encoder diagnostics.
 
 *Screenshots show an individual printer configuration. Filament path lengths, speeds and temperatures are examples, not installation defaults.*
-
-## Supported system
-
-| Component | Supported baseline |
-| --- | --- |
-| Printer | Elegoo Centauri Carbon 1 |
-| Filament changer | Anycubic ACE 2 Pro, one unit |
-| Firmware | COSMOS 26.11.0 |
-| AFC | Native 1.2.16 shipped with the supported COSMOS build |
-| Web interface | Fluidd 1.38.1 or supported CC1 Mainsail 2.19.0 |
-| Hardware | COSMOS CANVAS toolhead and matching sensors; native CANVAS feeder disabled |
-
-Other versions and hardware combinations are not claimed to be compatible. COSMOS is a resource-constrained system; do not bypass the installer's compatibility checks.
 
 ## Features
 
