@@ -27,7 +27,7 @@ git clone --depth 1 --branch v2.9.0 https://github.com/donnie207/ACE2Pro-CC1-COS
 cd ACE2Pro-CC1-COSMOS/ACE_2_9_0_Final
 ```
 
-Git 2.53.0 is confirmed on the author's CC1. Internet access, working DNS and HTTPS are required for the download. If the destination already exists, do not delete it automatically; use a different destination or inspect the existing checkout. The public clone itself is not yet tested. Stop if any command fails.
+Git 2.53.0 is available on the tested CC1. Internet access, working DNS and HTTPS are required for the download. If the destination already exists, do not delete it automatically; use a different destination or inspect the existing checkout. The public clone itself is not yet tested. Stop if any command fails.
 
 No separate ZIP is published.
 

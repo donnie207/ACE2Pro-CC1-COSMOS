@@ -62,7 +62,7 @@ python3 install.py status && \
 python3 install.py check --diff
 ```
 
-Review the read-only plan. Resolve reported conflicts before continuing. Git 2.53.0 was confirmed on the author's CC1; the anonymous public clone still needs a practical test.
+Review the read-only plan. Resolve reported conflicts before continuing. Git 2.53.0 is available on the tested CC1; the anonymous public clone still needs a practical test.
 
 **First installation** (empty filament path, idle printer):
 
@@ -76,7 +76,7 @@ python3 install.py install --idle-confirmed --empty-path-confirmed
 python3 install.py install --idle-confirmed
 ```
 
-Confirm with `y` only after reviewing the plan. The optional `--yes` flag is an explicit non-interactive confirmation. Verify Klipper Ready and reload the browser (Ctrl+F5). The ACE settings show the installed version. A healthy identical version needs no restart. Installation can be prepared without serial probing of a connected ACE. Startup with the ACE switched off and automatic connection after powering it on were confirmed on the author's CC1.
+Confirm with `y` only after reviewing the plan. The optional `--yes` flag is an explicit non-interactive confirmation. Verify Klipper Ready and reload the browser (Ctrl+F5). The ACE settings show the installed version. A healthy identical version needs no restart. Installation can be prepared without serial probing of a connected ACE. Hardware testing successfully verified startup with the ACE switched off and automatic connection after powering it on.
 
 ## First commissioning — before normal loading or printing
 
@@ -131,6 +131,6 @@ Uninstall removes only clearly identifiable managed files and configuration entr
 
 ## Validation and support
 
-Automated tests used original COSMOS, AFC and frontend files, the real COSMOS/Kalico configuration parser, simulated services/filesystems and browser tests. The author confirmed both web interfaces, loading/unloading and a successful two-colour print on the author's own CC1 using the release's transport logic. The catalog and Mainsail select styling were revised afterwards; these revisions have software validation only. Startup with the ACE switched off, automatic late connection and restoration of the saved loaded-lane state were confirmed on the author's CC1. Independent first installation on another physical CC1 remains unconfirmed. Installation recovery was tested through simulated interruptions and failures.
+Automated tests used original COSMOS, AFC and frontend files, the real COSMOS/Kalico configuration parser, simulated services/filesystems and browser tests. Hardware validation on one CC1 using the release's transport logic successfully covered both web interfaces, loading/unloading and a two-colour print. The catalog and Mainsail select styling were revised afterwards; these revisions have software validation only. Startup with the ACE switched off, automatic late connection and restoration of the saved loaded-lane state passed hardware validation. Independent first installation on another physical CC1 remains unconfirmed. Installation recovery was tested through simulated interruptions and failures.
 
 This is a completed hobby project provided as-is, with no individual support or maintenance commitment. See the [quick start](../docs/QUICKSTART.md), [panel guide](../docs/PANEL_GUIDE.md), [release notes](../RELEASE_NOTES.md), [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md).

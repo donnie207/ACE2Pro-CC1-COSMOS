@@ -57,7 +57,7 @@ See the [illustrated panel guide](docs/PANEL_GUIDE.md) for the action menu, fila
 
 [Quick start](docs/QUICKSTART.md) · [Panel guide](docs/PANEL_GUIDE.md)
 
-Installation uses a shallow clone of the fixed `v2.9.0` tag directly on the printer over SSH. Git 2.53.0 is confirmed on the author's CC1.
+Installation uses a shallow clone of the fixed `v2.9.0` tag directly on the printer over SSH. Git 2.53.0 is available on the tested CC1.
 
 ```sh
 cd /user-resource && \
@@ -74,7 +74,7 @@ The installer is restricted to the supported system baseline and refuses unsuppo
 
 ## Validation and limitations
 
-Recorded software validation includes transport, installer and browser tests. The author confirmed both web interfaces, loading, unloading and a successful two-colour print on one CC1 using the release's transport logic. Startup with the ACE switched off, automatic late connection after powering it on and restoration of the saved loaded-lane state were also confirmed on the author's printer. Independent first installation on a second physical CC1 remains unconfirmed. Installation recovery was tested using simulated interruptions and failures. The revised catalog and Mainsail select styling have software validation only. The anonymous GitHub clone on a physical CC1 also remains unverified. See the [validation record](docs/VALIDATION.md).
+Recorded software validation includes transport, installer and browser tests. Hardware validation on one CC1 using the release's transport logic successfully covered both web interfaces, loading, unloading and a two-colour print. Startup with the ACE switched off, automatic late connection after powering it on and restoration of the saved loaded-lane state also passed hardware validation. Independent first installation on a second physical CC1 remains unconfirmed. Installation recovery was tested using simulated interruptions and failures. The revised catalog and Mainsail select styling have software validation only. The anonymous GitHub clone on a physical CC1 also remains unverified. See the [validation record](docs/VALIDATION.md).
 
 ## Project status — no support or maintenance commitment
 

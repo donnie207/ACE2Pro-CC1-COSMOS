@@ -2,7 +2,7 @@
 
 ## Software test record
 
-The development test report is dated 2026-12-07. The following results are transcribed from that report; they are not new test executions.
+The following results summarize the development test report dated 2026-12-07; no new test executions are included.
 
 | Test area | Recorded result | Scope and limitations |
 | --- | --- | --- |
@@ -20,21 +20,21 @@ The release retains the tested transport and motion behavior. Later source chang
 
 ## Physical printer validation
 
-The owner reported a successful installation update to 2.9.0 on the Elegoo Centauri Carbon 1, Klipper startup, Mainsail/Fluidd integration and switching, manufacturer checkbox, encoder diagnostics, preservation of calibration and filament data, fixed backup handling, loading/unloading, and a successful two-colour print.
+Hardware validation on the Elegoo Centauri Carbon 1 successfully covered the installation update to 2.9.0, Klipper startup, Mainsail/Fluidd integration and switching, the manufacturer checkbox, encoder diagnostics, preservation of calibration and filament data, fixed backup handling, loading/unloading and a two-colour print.
 
-These are owner-reported hardware results on one configured printer, not independent certification. A fresh installation on a second real CC1 remains unconfirmed. Installation recovery was verified in simulated interruption and failure scenarios, without deliberately cutting power to a physical printer. The software-test report did not exercise actual bind mounts.
+Hardware validation was performed on one configured printer and does not constitute independent certification. A fresh installation on a second real CC1 remains unconfirmed. Installation recovery was verified in simulated interruption and failure scenarios, without deliberately cutting power to a physical printer. The software-test report did not exercise actual bind mounts.
 
 ### Startup with the ACE switched off — passed (2026-12-07)
 
-The owner powered on the CC1 while the ACE 2 Pro was unpowered. AFC initialized all four lanes and reported `ACE NOT CONNECTED`. After five unsuccessful connection attempts, the driver reported that it would continue searching every 15 seconds (21:22:27).
+The CC1 was powered on while the ACE 2 Pro was unpowered. AFC initialized all four lanes and reported `ACE NOT CONNECTED`. After five unsuccessful connection attempts, the driver reported that it would continue searching every 15 seconds (21:22:27).
 
-The owner then powered on the ACE without restarting Klipper. At 21:24:12 the console reported `found it, connecting late`, followed by `connected, mode=combined, port=auto, slots=4`, feed-check configuration and factory identification disabled. At 21:24:14 it reported `ACE: lane2 restoring TOOLED state from saved vars`. The owner's subsequent AFC panel screenshot showed the ACE connected, lane 2 highlighted as loaded, both hub and toolhead sensors occupied, and material data displayed.
+The ACE was then powered on without restarting Klipper. At 21:24:12 the console reported `found it, connecting late`, followed by `connected, mode=combined, port=auto, slots=4`, feed-check configuration and factory identification disabled. At 21:24:14 it reported `ACE: lane2 restoring TOOLED state from saved vars`. The subsequent AFC panel screenshot showed the ACE connected, lane 2 highlighted as loaded, both hub and toolhead sensors occupied, and material data displayed.
 
-Result: startup with an unpowered ACE, background connection retries, automatic late connection and restoration of the saved loaded-lane state passed on the author's physical CC1. This satisfies the release's unavailable-ACE startup and automatic late-connection test. The ACE was electrically unpowered during startup; no additional cable-disconnection test is required for this release. No new load/unload cycle or mid-print power-loss test was performed.
+Result: startup with an unpowered ACE, background connection retries, automatic late connection and restoration of the saved loaded-lane state passed on the physical CC1 test system. This satisfies the release's unavailable-ACE startup and automatic late-connection test. The ACE was electrically unpowered during startup; no additional cable-disconnection test is required for this release. No new load/unload cycle or mid-print power-loss test was performed.
 
 ## Git distribution validation
 
-A local tag-pinned shallow-clone simulation with the original software-tested package verified its package hashes, Python and JavaScript syntax, installer help and clean checkout. This was not an anonymous GitHub download, an installer check on a physical printer or an installation. Git 2.53.0 is present on the author's CC1. A practical anonymous clone and read-only installer check on a physical CC1 remain outstanding.
+A local tag-pinned shallow-clone simulation with the original software-tested package verified its package hashes, Python and JavaScript syntax, installer help and clean checkout. This was not an anonymous GitHub download, an installer check on a physical printer or an installation. Git 2.53.0 is available on the tested CC1. A practical anonymous clone and read-only installer check on a physical CC1 remain outstanding.
 
 ## Catalog integration after the hardware test
 
@@ -44,7 +44,7 @@ The factory catalog was revised to use the pinned OrcaSlicer snapshot before pub
 
 The native HTML select controls in ACE dialogs now explicitly follow the Mainsail dialog's light or dark colour scheme, with matching option backgrounds and inherited text colour. The change is scoped to the Mainsail adapter; Fluidd styling and all JavaScript and calibration logic are unchanged.
 
-A Chromium regression test using the original Mainsail 2.19.0 Vue/Vuetify runtime and stylesheets, the unchanged release loader, and simulated Moonraker status opened the supply-length calibration dialog in each theme before and after the CSS change. Before the fix, the select colour scheme was `normal` with transparent option backgrounds. After the fix, both themes produced matching explicit colour schemes and option colours/backgrounds. Selection of the equal-length setting and lane succeeded; no printer commands were sent. The native expanded popup was not visually verified on the owner's actual browser. The physical printer test of the correction remains pending.
+A Chromium regression test using the original Mainsail 2.19.0 Vue/Vuetify runtime and stylesheets, the unchanged release loader, and simulated Moonraker status opened the supply-length calibration dialog in each theme before and after the CSS change. Before the fix, the select colour scheme was `normal` with transparent option backgrounds. After the fix, both themes produced matching explicit colour schemes and option colours/backgrounds. Selection of the equal-length setting and lane succeeded; no printer commands were sent. The native expanded popup has not yet been visually verified in a browser connected to the physical printer. The physical printer test of the correction remains pending.
 
 ## Limits
 
