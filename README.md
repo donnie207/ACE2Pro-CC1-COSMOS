@@ -25,6 +25,8 @@ This project enables one Anycubic ACE 2 Pro (four lanes) on a CC1 using the nati
 
 Other versions and hardware combinations are not claimed to be compatible. COSMOS is a resource-constrained system; do not bypass the installer's compatibility checks.
 
+**Firmware updates:** Do not enable automatic firmware or software updates, where available. COSMOS, AFC, the web interface or ACE 2 Pro firmware updates may break compatibility. Verify compatibility before updating any of these components.
+
 ## Web interfaces
 
 The ACE integration extends the native AFC card in both supported web interfaces. The following screenshots show the same physical printer using Fluidd and Mainsail.

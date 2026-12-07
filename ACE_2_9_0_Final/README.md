@@ -46,6 +46,8 @@ The adapter contact marked NC remains unconnected. This is the USB-side signal m
 - Completely idle printer (no printing, pause, movement or calibration). Remove all filament from the path before first installation or uninstall.
 - Other firmware/AFC versions, foreign or hybrid feeder installations and ambiguous configuration conflicts are not automatically migrated. Do not bypass compatibility checks.
 
+**Firmware updates:** Do not enable automatic firmware or software updates, where available. COSMOS, AFC, the web interface or ACE 2 Pro firmware updates may break compatibility. Verify compatibility before updating any of these components.
+
 ## Download and installation
 
 The sole documented distribution method is Git. No separate installation ZIP is published. The following commands require the repository to be public and the version tag to exist. Stop if any command fails; do not automatically delete an existing checkout.

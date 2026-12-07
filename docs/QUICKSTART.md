@@ -2,6 +2,8 @@
 
 **Supported software baseline:** COSMOS 26.11.0, native AFC 1.2.16, Fluidd 1.38.1 or supported CC1 Mainsail 2.19.0. This is not a firmware installer. Other hardware and firmware combinations are not supported by this release.
 
+**Firmware updates:** Do not enable automatic firmware or software updates, where available. COSMOS, AFC, the web interface or ACE 2 Pro firmware updates may break compatibility. Verify compatibility before updating any of these components.
+
 **Required hardware before installation:**
 
 - CC1 with a retrofitted CANVAS toolhead board and functional pre-gear filament sensor.
