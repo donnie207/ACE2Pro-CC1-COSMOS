@@ -21,7 +21,7 @@ This project enables one Anycubic ACE 2 Pro (four lanes) on a CC1 using the nati
 | ACE connection | Anycubic KS1/K3 USB-to-RS485 adapter; original CANVAS cable repinned at its mainboard-side connector only |
 | Native CANVAS feeder | Disabled; must not operate alongside the ACE |
 
-**Hardware modification is required.** A stock CC1 without the CANVAS toolhead board is not supported. The original CANVAS cable must be repinned at the mainboard-side connector before use with the ACE adapter. Do not repin the adapter itself or the other end of the CANVAS cable. Verify the connector pinout and electrical compatibility with both devices powered off and disconnected before wiring. This software package does not perform hardware modifications or provide a verified pin-by-pin wiring diagram.
+**Hardware modification is required.** A stock CC1 without the CANVAS toolhead board is not supported. The original CANVAS cable must be repinned at the mainboard-side connector before use with the ACE adapter. Do not repin the adapter itself or the other end of the CANVAS cable. Verify the connector pinout and electrical compatibility with both devices powered off and disconnected before wiring. The software does not perform hardware modifications. See the [CANVAS port wiring diagram and pin mapping](ACE_2_9_0_Final/README.md#canvas-port-wiring) before connecting the adapter.
 
 Other versions and hardware combinations are not claimed to be compatible. COSMOS is a resource-constrained system; do not bypass the installer's compatibility checks.
 

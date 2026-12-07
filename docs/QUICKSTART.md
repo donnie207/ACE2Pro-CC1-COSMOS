@@ -10,7 +10,7 @@
 - Anycubic KS1/K3 USB-to-RS485 adapter and original CANVAS cable repinned at its mainboard-side connector only.
 - Native CANVAS feeder disabled.
 
-**Hardware modification is required.** A stock CC1 without the CANVAS toolhead board is not supported. The original CANVAS cable must be repinned at the mainboard-side connector before use with the ACE adapter. Do not repin the adapter itself or the other end of the CANVAS cable. Verify the connector pinout and electrical compatibility with both devices powered off and disconnected before wiring. This software package does not perform hardware modifications or provide a verified pin-by-pin wiring diagram.
+**Hardware modification is required.** A stock CC1 without the CANVAS toolhead board is not supported. The original CANVAS cable must be repinned at the mainboard-side connector before use with the ACE adapter. Do not repin the adapter itself or the other end of the CANVAS cable. Verify the connector pinout and electrical compatibility with both devices powered off and disconnected before wiring. The software does not perform hardware modifications. Follow the [CANVAS port wiring diagram and pin mapping](../ACE_2_9_0_Final/README.md#canvas-port-wiring) before connecting the adapter.
 
 Read the full [English installation guide](../ACE_2_9_0_Final/README.md). Confirm the mechanical installation, sensor wiring and filament path match the supported configuration before installing. Do not infer a wiring diagram or hardware specification from the software alone.
 

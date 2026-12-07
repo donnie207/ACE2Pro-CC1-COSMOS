@@ -19,7 +19,25 @@ ACE 2 Pro (4 lanes) -> 4-to-1 merger -> original external CC1 sensor
                     -> PTFE tube -> CANVAS pre-gear sensor -> extruder
 ```
 
-**Hardware modification is required.** A stock CC1 without the CANVAS toolhead board is not supported. The original CANVAS cable must be repinned at the mainboard-side connector before use with the ACE adapter. Do not repin the adapter itself or the other end of the CANVAS cable. Verify the connector pinout and electrical compatibility with both devices powered off and disconnected before wiring. This software package does not perform hardware modifications or provide a verified pin-by-pin wiring diagram.
+**Hardware modification is required.** A stock CC1 without the CANVAS toolhead board is not supported. The original CANVAS cable must be repinned at the mainboard-side connector before use with the ACE adapter. Do not repin the adapter itself or the other end of the CANVAS cable. Verify the connector pinout and electrical compatibility with both devices powered off and disconnected before wiring. The software does not perform hardware modifications.
+
+### CANVAS port wiring
+
+Use the original CANVAS cable and the Anycubic KS1/K3 USB-to-RS485 adapter. Repin only the mainboard-side connector of the original CANVAS cable; the adapter and the opposite cable end remain unchanged.
+
+![Schematic CANVAS port to Anycubic ACE 2 Pro adapter signal mapping](../docs/images/hardware/canvas-ace2-wiring.svg)
+
+| CC1 CANVAS mainboard pin | Anycubic adapter USB-side contact |
+| --- | --- |
+| 1 — 24 V | **Do not connect** |
+| 2 — GND | GND |
+| 3 — 5 V | **Do not connect** |
+| 4 — DM (USB D−) | D− |
+| 5 — DP (USB D+) | D+ |
+
+The adapter contact marked NC remains unconnected. This is the USB-side signal mapping, not the native RS485 pinout at the ACE 2 Pro. The ACE 2 Pro has its own power supply.
+
+**Electrical safety:** Disconnect both devices from power before repinning. Do not connect the CC1's 24 V or 5 V supply pins to the adapter. Insulate unused contacts and verify actual pin numbering, connector orientation, continuity and absence of shorts before powering on. Wire colours are not standardized. The diagram reproduces the project's earlier schematic mapping; the physical orientation of the mainboard connector and exact cable contact positions have not been independently verified. Do not use the diagram as a physical connector template. Stop if the actual wiring cannot be identified unambiguously.
 
 ### Software and installation prerequisites
 
