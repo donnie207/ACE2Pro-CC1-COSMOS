@@ -1,0 +1,43 @@
+# Validation — ACE 2 Pro for CC1, 2.9.0
+
+## Software test record
+
+The development test report is dated 2026-12-07. The following results are transcribed from that report; they are not new test executions.
+
+| Test area | Recorded result | Scope and limitations |
+| --- | --- | --- |
+| Python transport regression | 1,306 passed; 53 historical tests excluded | Existing exclusion list for obsolete development assumptions |
+| Installer | 32 passed | Original COSMOS files, actual patched COSMOS/Kalico configuration parser, simulated services and filesystem operations |
+| Panel configuration backups | 4 passed; 6 old installer tests deselected | Old installer tests replaced by the new installer suite |
+| JavaScript | 113 checks/scenarios passed | Mocked transport and status |
+| Fluidd | 38 Chromium scenarios passed | Original Vue runtime, simulated components and Moonraker |
+| Mainsail | 9 passing test groups | Original AFC components and Vue/Vuetify; simulated boot and Moonraker |
+| Frontend overlays | 259 Fluidd and 192 Mainsail original files unchanged | Payload and service-worker revision checked; unsupported version rejected; no actual bind mounts in this test |
+
+The installer suite covers first installation, supported updates, preservation of SAVE_CONFIG and harmless additional includes, conflicting configuration and backup names, version detection, no-op behavior, repair, recovery from simulated interruption/write/start failures, socket readiness using a test server, uninstall, preservation of user data and historical backups, and a simulated supported legacy downgrade/upgrade. The legacy bridge was not tested with every earlier package.
+
+The release retains the tested transport and motion behavior. Later source changes are limited to attribution comments, the material catalog and Mainsail select styling.
+
+## Physical printer validation
+
+The owner reported a successful installation update to 2.9.0 on the Elegoo Centauri Carbon 1, Klipper startup, Mainsail/Fluidd integration and switching, manufacturer checkbox, encoder diagnostics, preservation of calibration and filament data, fixed backup handling, loading/unloading, and a successful two-colour print.
+
+These are owner-reported hardware results on one configured printer, not independent certification. A fresh installation on a second real CC1, real interrupted-power recovery, and startup without the ACE connected remain unconfirmed. The software-test report did not exercise actual bind mounts.
+
+## Git distribution validation
+
+A local tag-pinned shallow-clone simulation with the original software-tested package verified its package hashes, Python and JavaScript syntax, installer help and clean checkout. This was not an anonymous GitHub download, an installer check on a physical printer or an installation. Git 2.53.0 is present on the author's CC1. A practical anonymous clone and read-only installer check on a physical CC1 remain outstanding.
+
+## Catalog integration after the hardware test
+
+The factory catalog was revised to use the pinned OrcaSlicer snapshot before public release. The revised catalog was accepted by the original panel validator in isolation: all 356 names and IDs retained, 141 complete temperature pairs, 215 blank pairs, 712 normalized temperature-field comparisons passed. The release manifest and package checksums were updated. The original software test totals and two-colour print above relate to the previous factory catalog. The installer, driver logic and configuration behavior are unchanged. No new hardware print has been performed. See [CATALOG.md](CATALOG.md).
+
+## Mainsail theme correction before release
+
+The native HTML select controls in ACE dialogs now explicitly follow the Mainsail dialog's light or dark colour scheme, with matching option backgrounds and inherited text colour. The change is scoped to the Mainsail adapter; Fluidd styling and all JavaScript and calibration logic are unchanged.
+
+A Chromium regression test using the original Mainsail 2.19.0 Vue/Vuetify runtime and stylesheets, the unchanged release loader, and simulated Moonraker status opened the supply-length calibration dialog in each theme before and after the CSS change. Before the fix, the select colour scheme was `normal` with transparent option backgrounds. After the fix, both themes produced matching explicit colour schemes and option colours/backgrounds. Selection of the equal-length setting and lane succeeded; no printer commands were sent. The native expanded popup was not visually verified on the owner's actual browser. The physical printer test of the correction remains pending.
+
+## Limits
+
+Only the documented COSMOS/AFC/frontend baseline is supported. First-install distances are placeholders and must be calibrated before normal loading or printing. No new hard calibration lockout is implemented. Unsupported or ambiguous configurations require manual review rather than bypassing safety checks. No individual support, maintenance or future compatibility is promised.

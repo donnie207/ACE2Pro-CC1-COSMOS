@@ -1,0 +1,42 @@
+{
+  "2.9.0-native-dev80": {
+    "ace2_cc1.py": "74fd3df8eac69fbf50e3819432987d16fa82984dc14f51acd622f723054e6f4a",
+    "panel/panel_manager.py": "2eb2add1305896b8aee93e59e82625108d27ec55b137ffa93e8b893887d3ff6b",
+    "panel/web/loader.js": "f661fce16da7a0c47e4f8358f0a09b45cb5a678d8ba57d810ee07a7d767a16e7",
+    "panel/web/native.css": "df85a231a9621b15ff98cec2dc9756215d5a5d589b6b8c68926298838108164c",
+    "panel/web/filament_catalog.json": "ce93c9270d02f38bff77e64a748dacc91429803fb7accf246e1a9c7715faa2b9",
+    "cc1-motion-preview.cfg": "266026905abae14f0f0b266556c410a9a6ba244e625805683454d8f1b91d5a23",
+    "panel/ace-fluidd-panel.init": "a72b4cdb518c102f4d65d3bf9582a1b4d33da0838e769bffa5f35bcc9eeea04f",
+    "cc1-first-install.cfg": "3aa6924596a1c2305df96abe799c47d6fdadd76f48b478accc1bc4d31148b1f8"
+  },
+  "2.9.0-native-dev81": {
+    "ace2_cc1.py": "ba5efa60e32b53f610679b382698139fc1787175c6868ba71d9a39aaae7447f9",
+    "panel/panel_manager.py": "d8e75d5b2fedab8632381432975719f733e14aa54b4a289ae81aefa17a5b9e3b",
+    "panel/web/loader.js": "663cb171f33b97515b19210e8ea559f024f486c95319002b23ceb707fabcca9f",
+    "panel/web/native.css": "052d78454717363327c60ae113869353a83f5410613117395a1479f0c69ffeba",
+    "panel/web/filament_catalog.json": "ce93c9270d02f38bff77e64a748dacc91429803fb7accf246e1a9c7715faa2b9",
+    "cc1-motion-preview.cfg": "266026905abae14f0f0b266556c410a9a6ba244e625805683454d8f1b91d5a23",
+    "panel/ace-fluidd-panel.init": "a72b4cdb518c102f4d65d3bf9582a1b4d33da0838e769bffa5f35bcc9eeea04f",
+    "cc1-first-install.cfg": "3aa6924596a1c2305df96abe799c47d6fdadd76f48b478accc1bc4d31148b1f8"
+  },
+  "2.9.0-native-dev82": {
+    "ace2_cc1.py": "d6407f4bfb2450716b5bb06a19d9577f1a53ec54db59fd02afcfd0dfb1b96b6f",
+    "panel/panel_manager.py": "4aa4cc76a065c13ba230eb18a27165038da0089ec366f60749cbc022f5827883",
+    "panel/web/loader.js": "926db2dea0b7a5abee429c16813d2630e88d54495b763c0f614510a730734542",
+    "panel/web/native.css": "052d78454717363327c60ae113869353a83f5410613117395a1479f0c69ffeba",
+    "panel/web/filament_catalog.json": "ce93c9270d02f38bff77e64a748dacc91429803fb7accf246e1a9c7715faa2b9",
+    "cc1-motion-preview.cfg": "266026905abae14f0f0b266556c410a9a6ba244e625805683454d8f1b91d5a23",
+    "panel/ace-fluidd-panel.init": "a72b4cdb518c102f4d65d3bf9582a1b4d33da0838e769bffa5f35bcc9eeea04f",
+    "cc1-first-install.cfg": "3aa6924596a1c2305df96abe799c47d6fdadd76f48b478accc1bc4d31148b1f8"
+  },
+  "2.9.0-native-dev83": {
+    "ace2_cc1.py": "7d02df31f2aa5e3545f2fa319a419739ba2695d358ffc20c285d9d827ab42a7c",
+    "panel/panel_manager.py": "479beb16b821a284f802b17e6d1a3229fcb56bf9b8d6ec2926bd25a7a38eb280",
+    "panel/web/loader.js": "4006a32f97e4aa18bddf9fca62041bd5a803fcce576ed8e6bf01ac2194223388",
+    "panel/web/native.css": "052d78454717363327c60ae113869353a83f5410613117395a1479f0c69ffeba",
+    "panel/web/filament_catalog.json": "ce93c9270d02f38bff77e64a748dacc91429803fb7accf246e1a9c7715faa2b9",
+    "cc1-motion-preview.cfg": "266026905abae14f0f0b266556c410a9a6ba244e625805683454d8f1b91d5a23",
+    "panel/ace-fluidd-panel.init": "a72b4cdb518c102f4d65d3bf9582a1b4d33da0838e769bffa5f35bcc9eeea04f",
+    "cc1-first-install.cfg": "3aa6924596a1c2305df96abe799c47d6fdadd76f48b478accc1bc4d31148b1f8"
+  }
+}

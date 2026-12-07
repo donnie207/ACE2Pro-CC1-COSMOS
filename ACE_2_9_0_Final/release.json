@@ -1,0 +1,22 @@
+{
+  "version": "2.9.0",
+  "installer_schema": 2,
+  "sha256": {
+    "ace2_cc1.py": "975284152de9e6af3b69863e3bf27ca69a7b69d078664622087a44983d3f5b8d",
+    "panel/panel_manager.py": "78930485fe85f83ed1d507b5f7efd2b0d6ec366055c7229ce986cb3d8eaa8243",
+    "panel/web/loader.js": "32bc42106d178c104f4dc35d45d53929db3fd005661bfb6b8623013b4777f7d4",
+    "panel/web/native.css": "256bd6b8ad67dd833b0438ddfd78f643adcd677d0a6a3991a94c4911d92ed9b3",
+    "panel/web/filament_catalog.json": "c12589efb3c58f7a06f09c30aeb194792d90250c3cf68ae9186167adeb5684a9",
+    "panel/ace-fluidd-panel.init": "a72b4cdb518c102f4d65d3bf9582a1b4d33da0838e769bffa5f35bcc9eeea04f",
+    "cc1-first-install.cfg": "da8df0bf0571340a4132e5f972c66df368dc3206b0bee2a6cbe9047065c6613c",
+    "ace2_cc1_motion.cfg": "f2e57d84dc51e8a59b31cb20b2cdb4a010fda800a463ede90e9212d0312b9dcd",
+    "legacy-native-releases.json": "b090e1e046f9930eaf07a67e7fbc1808f22e4226032c8a4fc90c31a8c2c8f49c",
+    "native-hashes.json": "9fe800f40cfb70912db6426bfff72d7c3e28683f255e35b58aefe8f317695018",
+    "recovery-native-hashes.json": "d1ff558641e88f5d0b83f84d1cb5edfd3ebb53dbe7e6cba14154adc6271171fa"
+  },
+  "stock_cc1": {
+    "klipper-readonly/machine.cfg": "7b3556066f82331b1f453d846bbd5ade6ecbfa4be5ab1e53f5e327cc9b0dec61",
+    "extras-readonly/afc.cfg": "6cc16fb0ed6a8795300fc073dd5932f666b11197ef6124ca66b781eef109aa57",
+    "extras-readonly/canvas-toolhead.cfg": "0a036d7bdb1df4aa2449368f703cacc578e80d4a74ca00cd85db95ba87efb00e"
+  }
+}

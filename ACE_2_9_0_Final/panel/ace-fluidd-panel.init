@@ -1,0 +1,13 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides: ace-fluidd-panel
+# Required-Start: moonraker
+# Default-Start: 2 3 4 5
+# Default-Stop:
+### END INIT INFO
+case "$1" in
+ start) exec python3 /etc/ace-fluidd-panel/panel_manager.py enable ;;
+ stop) exec python3 /etc/ace-fluidd-panel/panel_manager.py disable ;;
+ restart|force-reload) python3 /etc/ace-fluidd-panel/panel_manager.py disable && exec python3 /etc/ace-fluidd-panel/panel_manager.py enable ;;
+ *) exit 1 ;;
+esac

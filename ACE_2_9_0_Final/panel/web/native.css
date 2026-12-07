@@ -1,0 +1,107 @@
+/* Native Fluidd card retained; only extension styles. COSMOS theme variables inherited. */
+.ace-native-extras{margin-top:16px}.ace-native-section{border-top:1px solid var(--oc-border,rgba(128,128,128,.25));padding-top:12px;margin-top:8px}.ace-native-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}.ace-native-line input,.ace-native-dialog input:not([type=checkbox]),.ace-native-dialog select{font:inherit;color:inherit;border:1px solid var(--oc-border-strong,rgba(128,128,128,.4));border-radius:4px;padding:8px 10px;background:var(--oc-surface,#8881)}.ace-native-line input{width:85px}.ace-native-line input:focus,.ace-native-dialog input:focus,.ace-native-dialog select:focus{outline:1px solid currentColor}.ace-native-icon{width:18px;height:18px;margin-right:8px;flex:none}.ace-native-dialog{position:fixed;inset:0;margin:auto;width:min(640px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--oc-border,rgba(128,128,128,.25));padding:0;background:var(--oc-surface,#111);color:var(--oc-text,#eee);font:inherit;border-radius:4px}.ace-native-dialog.theme--light{background:var(--oc-surface,#fff);color:var(--oc-text,#222)}.ace-native-dialog::backdrop{background:rgba(0,0,0,.58)}.ace-native-dialog-head{display:flex;align-items:center;justify-content:space-between}.ace-native-dialog-body,.ace-native-message{padding:16px}.ace-native-field{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--oc-border,#8883)}.ace-native-field>input,.ace-native-field>select{width:min(200px,100%)}.ace-native-field>input[type=checkbox]{width:20px;height:20px}.ace-native-field small{width:100%}.ace-native-dialog-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}.ace-native-table{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0}.ace-native-table th,.ace-native-table td{padding:8px;border-bottom:1px solid var(--oc-border,#8883);text-align:left;overflow-wrap:anywhere}.ace-native-settings-section{margin:12px 0}.ace-native-settings-section summary{font-weight:500;cursor:pointer;padding:8px 0}.ace-native-review{border-top:1px solid var(--oc-border,#8883);padding:12px 0}.ace-native-message{white-space:pre-wrap;overflow-wrap:anywhere}.ace-native-dialog progress{width:100%}.ace-native-dialog p{margin:10px 0}.ace-native-dialog .v-btn__content{white-space:normal}
+
+.ace-native-hidden{display:none!important}
+
+/* Compact settings dialog; keep header and review actions visible. */
+.ace-native-dialog-head{position:sticky;top:0;z-index:3;background:var(--oc-surface,#202020)}
+.ace-native-dialog .ace-native-close{min-width:36px!important;width:36px;height:36px!important;padding:0!important;font-size:25px!important;font-weight:400!important;letter-spacing:0!important}
+.ace-native-dialog .ace-native-close .v-btn__content{font-size:25px!important;line-height:1}
+.ace-native-dialog [hidden]{display:none!important}
+.ace-native-dialog .ace-native-field{padding:8px 12px;gap:6px 12px}
+.ace-native-dialog .ace-native-field small{font-size:12px}
+.ace-native-dialog .ace-native-settings-section{margin:8px 0}
+.ace-native-dialog .ace-native-settings-section summary{padding:6px 0}
+.ace-native-dialog .ace-native-sticky-actions{position:sticky;bottom:0;z-index:2;background:var(--oc-surface,#131313);padding:10px 0;border-top:1px solid var(--oc-border,#8883)}
+.ace-native-dialog.theme--light .ace-native-dialog-head,.ace-native-dialog.theme--light .ace-native-sticky-actions{background:var(--oc-surface,#fff)}
+
+/* Explanations remain visible even when the native button is disabled. */
+.ace-native-hint{display:block;flex-basis:100%;font-size:12px;line-height:1.5;color:inherit;opacity:.85;margin:6px 0;overflow-wrap:anywhere}
+
+/* Isolate HTML dialogs from Fluidd's Vue card layout/visibility rules. */
+.ace-native-dialog:not([open]){display:none!important}
+.ace-native-dialog[open]{display:block!important;box-sizing:border-box;width:min(640px,94vw);height:auto!important;min-height:0;max-height:90vh;overflow-y:auto!important;visibility:visible!important;opacity:1!important}
+.ace-native-dialog[open] > .ace-native-dialog-body{display:block!important;position:static!important;box-sizing:border-box;height:auto!important;min-height:0;max-height:none!important;overflow:visible!important;visibility:visible!important;opacity:1!important}
+.ace-native-dialog[open] > .ace-native-dialog-head{display:flex!important;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid var(--oc-border,#8883);font-size:20px;font-weight:300}
+.ace-native-dialog[open] > .ace-native-message:not([hidden]){display:block!important}
+.ace-native-dialog[open] > [hidden]{display:none!important}
+.ace-native-extras{margin:0 0 16px;flex:0 0 auto;width:100%}
+.ace-native-extras .ace-native-section:first-child{border-top:0;padding-top:0;margin-top:0}
+
+/* Fit short dialogs to their content; constrain long settings lists. */
+.ace-native-dialog[open]{bottom:auto;top:50%;transform:translateY(-50%);margin:0 auto;height:fit-content!important;max-height:90vh}
+
+/* The control lives inside v-input__slot. Critical geometry is owned by loader.js. */
+.ace-material-control:focus-within{outline:2px solid currentColor;outline-offset:-3px;border-radius:4px}
+.ace-material-control:has(select:disabled){opacity:.5}
+.theme--dark .ace-material-picker{color-scheme:dark}
+.theme--light .ace-material-picker{color-scheme:light}
+
+.ace-material-menu[hidden]{display:none!important}
+.ace-material-option:hover,.ace-material-option:focus-visible,.ace-material-option[aria-pressed="true"]{background:#8883!important}
+.ace-material-picker:disabled{opacity:.5;cursor:default!important}
+
+/* Manual park calibration, scoped to the new dialog. */
+.ace-native-park-calibration-warning{margin:16px 0 10px;padding:12px;border-left:3px solid #d69a39;background:rgba(214,154,57,.10);border-radius:3px}
+.ace-native-park-calibration-warning p{margin:6px 0 0}
+.ace-native-dialog #ace-native-park-calibration-all,.ace-native-dialog input[data-park-calibration-lane]{appearance:auto;accent-color:currentColor}
+
+/* Settings only: labels may wrap, but controls remain in the right column. */
+.ace-native-dialog .ace-native-settings-section .ace-native-field{display:grid;grid-template-columns:minmax(0,1fr) min(200px,40%);align-items:center;column-gap:12px}
+.ace-native-dialog .ace-native-settings-section .ace-native-field>span{min-width:0;overflow-wrap:anywhere}
+.ace-native-dialog .ace-native-settings-section .ace-native-field>input:not([type=checkbox]){width:100%;min-width:0;box-sizing:border-box}
+.ace-native-dialog .ace-native-settings-section .ace-native-field>input[type=checkbox]{justify-self:end}
+.ace-native-dialog .ace-native-settings-section .ace-native-field>small{grid-column:1/-1;width:100%;min-width:0;overflow-wrap:anywhere}
+/* One global bypass control, with live AFC state and full-width instructions. */
+.ace-native-bypass .ace-native-hint{flex:1 0 100%;white-space:normal;overflow-wrap:anywhere}
+
+/* dev59: a real settings lock must be clearly distinguishable from hints. */
+.ace-native-dialog [data-settings-note].ace-native-settings-locked{font-size:1.15rem;font-weight:700;line-height:1.4;margin:8px 0 14px;padding:10px 12px;border-left:3px solid #d69a39;border-radius:3px;background:rgba(214,154,57,.10);overflow-wrap:anywhere}
+
+.ace-native-bypass .ace-native-hint[hidden]{display:none}
+
+/* Manufacturer in the existing native spool dialog. */
+.ace-spool-vendor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;margin:0 0 12px;border-bottom:1px solid rgba(128,128,128,.25)}
+.ace-spool-vendor-label{min-width:0;display:block;font-size:16px;line-height:1.4;color:inherit;opacity:.85}
+.ace-spool-vendor-label small{display:block;font-size:14px;opacity:.8;overflow-wrap:anywhere}
+.ace-spool-vendor-controls{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ace-spool-vendor select,.ace-spool-vendor input{display:block;width:100%;min-width:0;box-sizing:border-box;font:inherit;color:inherit;background:transparent;border:1px solid rgba(128,128,128,.55);border-radius:4px;padding:8px 10px;min-height:40px}
+.ace-spool-vendor select{appearance:auto}.theme--dark .ace-spool-vendor select{color-scheme:dark}.theme--light .ace-spool-vendor select{color-scheme:light}
+.ace-spool-vendor [hidden]{display:none!important}.ace-spool-vendor :disabled{opacity:.5}.ace-spool-vendor-error{color:#e57373;overflow-wrap:anywhere}
+
+.ace-spool-catalog-note{color:inherit;opacity:.85;overflow-wrap:anywhere}
+
+/* dev78: manufacturer below the stock spool row, before the stock filament name. */
+.ace-vendor-display-option{padding:0!important;cursor:pointer}
+.ace-vendor-display-label{display:flex;align-items:center;gap:32px;width:100%;padding:0 16px;min-height:40px;cursor:pointer;color:inherit;font:inherit}
+/* dev79: same 24px icon geometry as Vuetify; no OS checkbox paint. */
+.ace-vendor-display-check{position:relative;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:0 0 24px;color:inherit}
+.ace-vendor-display-check input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;z-index:1;cursor:pointer}
+.ace-vendor-display-check svg{display:block;width:24px;height:24px;fill:currentColor;pointer-events:none}
+.ace-vendor-display-check .ace-check-on,.ace-vendor-display-check input:checked+svg .ace-check-off{display:none}
+.ace-vendor-display-check input:checked+svg .ace-check-on{display:inline}
+.ace-vendor-display-check input:focus-visible+svg{outline:2px solid currentColor;outline-offset:2px;border-radius:2px}
+.ace-lane-vendor-name{text-align:center;line-height:20px;margin-top:-12px;padding:4px 16px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:100%;font-size:inherit}
+.ace-lane-vendor-name + .mt-n3{margin-top:0!important}
+
+/* Mainsail 2.19.0 adapter only: preserve the native color picker and weight row. */
+.ace-ms-stock-material{display:none!important}
+.ace-ms-filament-fields [hidden]{display:none!important}
+.ace-ms-filament-fields input,.ace-ms-filament-fields select{width:min(190px,100%);min-height:36px;border:1px solid currentColor;border-radius:4px;padding:6px;color:inherit;background:transparent;font:inherit}
+.theme--dark .ace-ms-filament-fields option{color:#eee;background:#222}
+.theme--light .ace-ms-filament-fields option{color:#222;background:#fff}
+.ace-ms-filament-fields .ace-native-field{padding:8px 0}
+html[data-ace-frontend=mainsail] .ace-native-action{min-height:32px;padding:0 10px;border:1px solid #8886;border-radius:4px;font-size:12px;cursor:pointer;background:#8882;color:inherit}
+html[data-ace-frontend=mainsail] .ace-native-action:disabled{opacity:.5;cursor:default}
+
+.ace-ms-filament-fields select{appearance:auto;-webkit-appearance:menulist}
+
+/* Mainsail native checkbox clone: preserve visible keyboard focus. */
+html[data-ace-frontend=mainsail] [data-ace-vendor-display] input:focus-visible + .v-input--selection-controls__ripple{outline:2px solid currentColor;outline-offset:2px}
+
+/* Mainsail: native HTML select popups must use the active dialog theme,
+   rather than the operating system/browser's default colour scheme. */
+html[data-ace-frontend=mainsail] .ace-native-dialog.theme--dark select{color-scheme:dark;--ace-select-surface:var(--oc-surface,#111)}
+html[data-ace-frontend=mainsail] .ace-native-dialog.theme--light select{color-scheme:light;--ace-select-surface:var(--oc-surface,#fff)}
+html[data-ace-frontend=mainsail] .ace-native-dialog select{appearance:auto;-webkit-appearance:menulist;color:inherit}
+html[data-ace-frontend=mainsail] .ace-native-dialog select option{color:inherit;background-color:var(--ace-select-surface)}

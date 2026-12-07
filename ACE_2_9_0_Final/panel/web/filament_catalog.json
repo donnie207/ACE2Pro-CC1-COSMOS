@@ -1,0 +1,3292 @@
+{
+  "Generic": [
+    {
+      "name": "PLA",
+      "filament_id": "OFDSrzZ8",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Generic PLA @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Elegoo/filament/BASE/Generic%20PLA%20%40base.json"
+    },
+    {
+      "name": "PLA+",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Silk",
+      "filament_id": "OFesA6rF",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Generic PLA Silk @System",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Generic%20PLA%20Silk%20%40System.json"
+    },
+    {
+      "name": "PLA-CF",
+      "filament_id": "OFWbdGsC",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Generic PLA-CF @System",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Generic%20PLA-CF%20%40System.json"
+    },
+    {
+      "name": "PETG",
+      "filament_id": "OFYPdQJh",
+      "nozzle": [
+        250,
+        250
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Generic PETG @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Elegoo/filament/BASE/Generic%20PETG%20%40base.json"
+    },
+    {
+      "name": "PETG-CF",
+      "filament_id": "OFoYSJKi",
+      "nozzle": [
+        255,
+        255
+      ],
+      "bed": [
+        80,
+        80
+      ],
+      "orca_profile": "Generic PETG-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Generic%20PETG-CF%20%40base.json"
+    },
+    {
+      "name": "PETG-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS",
+      "filament_id": "OFY9muEs",
+      "nozzle": [
+        270,
+        270
+      ],
+      "bed": [
+        90,
+        90
+      ],
+      "orca_profile": "Generic ABS @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Elegoo/filament/BASE/Generic%20ABS%20%40base.json"
+    },
+    {
+      "name": "ABS-CF",
+      "filament_id": "OFAIBCLJ",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        90,
+        90
+      ],
+      "orca_profile": "Generic ABS-CF @Elegoo Centauri",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Elegoo/filament/Generic/Generic%20ABS-CF%20%40Elegoo%20Centauri.json"
+    },
+    {
+      "name": "ABS-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA",
+      "filament_id": "OFLPAxz3",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        90,
+        90
+      ],
+      "orca_profile": "Generic ASA @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Elegoo/filament/BASE/Generic%20ASA%20%40base.json"
+    },
+    {
+      "name": "ASA-CF",
+      "filament_id": "OF53eLVD",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        90,
+        90
+      ],
+      "orca_profile": "Generic ASA-CF @Elegoo Centauri",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Elegoo/filament/Generic/Generic%20ASA-CF%20%40Elegoo%20Centauri.json"
+    },
+    {
+      "name": "TPU",
+      "filament_id": "OFgbpcy9",
+      "nozzle": [
+        240,
+        240
+      ],
+      "bed": [
+        35,
+        35
+      ],
+      "orca_profile": "Generic TPU @System",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Generic%20TPU%20%40System.json"
+    },
+    {
+      "name": "TPE",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA",
+      "filament_id": "OFg8ndtj",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Generic PA @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Elegoo/filament/BASE/Generic%20PA%20%40base.json"
+    },
+    {
+      "name": "PA-CF",
+      "filament_id": "OFQLcbps",
+      "nozzle": [
+        280,
+        280
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Generic PA-CF @System",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Generic%20PA-CF%20%40System.json"
+    },
+    {
+      "name": "PA-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PC",
+      "filament_id": "OFLakOUI",
+      "nozzle": [
+        280,
+        280
+      ],
+      "bed": [
+        110,
+        110
+      ],
+      "orca_profile": "Generic PC @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Elegoo/filament/BASE/Generic%20PC%20%40base.json"
+    },
+    {
+      "name": "PC-CF",
+      "filament_id": "OFafO6VM",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        90,
+        90
+      ],
+      "orca_profile": "Generic PC-CF @Elegoo",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Elegoo/filament/Generic/Generic%20PC-CF%20%40Elegoo.json"
+    },
+    {
+      "name": "PVA",
+      "filament_id": "OFDvXujf",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Generic PVA @System",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Generic%20PVA%20%40System.json"
+    },
+    {
+      "name": "HIPS",
+      "filament_id": "OFsFon5l",
+      "nozzle": [
+        240,
+        240
+      ],
+      "bed": [
+        90,
+        90
+      ],
+      "orca_profile": "Generic HIPS @System",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Generic%20HIPS%20%40System.json"
+    }
+  ],
+  "GEEETECH": [
+    {
+      "name": "PLA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Silk",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Matte",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Wood",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Marble",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Glow",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG Metal",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS+",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "TPU",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    }
+  ],
+  "Elegoo": [
+    {
+      "name": "PLA",
+      "filament_id": "OFvgE0Zh",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PLA @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PLA%20%40base.json"
+    },
+    {
+      "name": "PLA+",
+      "filament_id": "OFBUIlZ7",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PLA+ @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PLA%2B%20%40base.json"
+    },
+    {
+      "name": "PLA Pro",
+      "filament_id": "OF1hznGB",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PLA PRO @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PLA%20PRO%20%40base.json"
+    },
+    {
+      "name": "Rapid PLA+",
+      "filament_id": "OFkhhUS0",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo Rapid PLA+ @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20Rapid%20PLA%2B%20%40base.json"
+    },
+    {
+      "name": "PLA Matte",
+      "filament_id": "OFsB2lxm",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PLA Matte @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PLA%20Matte%20%40base.json"
+    },
+    {
+      "name": "PLA Silk",
+      "filament_id": "OFXz7Mwx",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PLA Silk @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PLA%20Silk%20%40base.json"
+    },
+    {
+      "name": "PLA Wood",
+      "filament_id": "OFWYtgCa",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PLA Wood @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PLA%20Wood%20%40base.json"
+    },
+    {
+      "name": "PLA Marble",
+      "filament_id": "OFfuhviw",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PLA Marble @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PLA%20Marble%20%40base.json"
+    },
+    {
+      "name": "PLA-CF",
+      "filament_id": "OFln72PT",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PLA-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PLA-CF%20%40base.json"
+    },
+    {
+      "name": "PETG",
+      "filament_id": "OFLcd093",
+      "nozzle": [
+        240,
+        240
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Elegoo PETG @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PETG%20%40base.json"
+    },
+    {
+      "name": "PETG Pro",
+      "filament_id": "OFOsHDnB",
+      "nozzle": [
+        240,
+        240
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Elegoo PETG PRO @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PETG%20PRO%20%40base.json"
+    },
+    {
+      "name": "Rapid PETG",
+      "filament_id": "OFLXvuMr",
+      "nozzle": [
+        240,
+        240
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Elegoo Rapid PETG @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20Rapid%20PETG%20%40base.json"
+    },
+    {
+      "name": "PETG-CF",
+      "filament_id": "OFuUuIhR",
+      "nozzle": [
+        240,
+        240
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Elegoo PETG-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PETG-CF%20%40base.json"
+    },
+    {
+      "name": "PETG-GF",
+      "filament_id": "OFmveLWz",
+      "nozzle": [
+        240,
+        240
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Elegoo PETG-GF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PETG-GF%20%40base.json"
+    },
+    {
+      "name": "PET-CF",
+      "filament_id": "OFe98A1y",
+      "nozzle": [
+        240,
+        240
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Elegoo PET-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PET-CF%20%40base.json"
+    },
+    {
+      "name": "ABS",
+      "filament_id": "OFxOHhZw",
+      "nozzle": [
+        270,
+        270
+      ],
+      "bed": [
+        90,
+        90
+      ],
+      "orca_profile": "Elegoo ABS @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20ABS%20%40base.json"
+    },
+    {
+      "name": "ASA",
+      "filament_id": "OFobDOW5",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        90,
+        90
+      ],
+      "orca_profile": "Elegoo ASA @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20ASA%20%40base.json"
+    },
+    {
+      "name": "ASA-CF",
+      "filament_id": "OFryjl35",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        90,
+        90
+      ],
+      "orca_profile": "Elegoo ASA-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20ASA-CF%20%40base.json"
+    },
+    {
+      "name": "TPU 95A",
+      "filament_id": "OFqHQNoZ",
+      "nozzle": [
+        225,
+        225
+      ],
+      "bed": [
+        35,
+        35
+      ],
+      "orca_profile": "Elegoo TPU 95A @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20TPU%2095A%20%40base.json"
+    },
+    {
+      "name": "Rapid TPU 95A",
+      "filament_id": "OF30Ftju",
+      "nozzle": [
+        225,
+        225
+      ],
+      "bed": [
+        35,
+        35
+      ],
+      "orca_profile": "Elegoo Rapid TPU 95A @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20Rapid%20TPU%2095A%20%40base.json"
+    },
+    {
+      "name": "PAHT-CF",
+      "filament_id": "OF20kXr5",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PAHT-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PAHT-CF%20%40base.json"
+    },
+    {
+      "name": "PC",
+      "filament_id": "OFUyDDNv",
+      "nozzle": [
+        280,
+        280
+      ],
+      "bed": [
+        110,
+        110
+      ],
+      "orca_profile": "Elegoo PC @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PC%20%40base.json"
+    },
+    {
+      "name": "PC-FR",
+      "filament_id": "OFlsTpJG",
+      "nozzle": [
+        280,
+        280
+      ],
+      "bed": [
+        110,
+        110
+      ],
+      "orca_profile": "Elegoo PC-FR @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PC-FR%20%40base.json"
+    },
+    {
+      "name": "ABS-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG HF",
+      "filament_id": "OFlP3KWq",
+      "nozzle": [
+        240,
+        240
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Elegoo PETG HF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PETG%20HF%20%40base.json"
+    },
+    {
+      "name": "PETG Translucent",
+      "filament_id": "OF6Ll8lK",
+      "nozzle": [
+        240,
+        240
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Elegoo PETG Translucent @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PETG%20Translucent%20%40base.json"
+    },
+    {
+      "name": "PLA Basic",
+      "filament_id": "OFm06H6V",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PLA Basic @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PLA%20Basic%20%40base.json"
+    },
+    {
+      "name": "PLA Galaxy",
+      "filament_id": "OFU1zPxE",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PLA Galaxy @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PLA%20Galaxy%20%40base.json"
+    },
+    {
+      "name": "PLA Glow",
+      "filament_id": "OFjPXrXO",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PLA Glow @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PLA%20Glow%20%40base.json"
+    },
+    {
+      "name": "PLA Sparkle",
+      "filament_id": "OFhcYzR8",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PLA Sparkle @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PLA%20Sparkle%20%40base.json"
+    },
+    {
+      "name": "PLA Translucent2",
+      "filament_id": "OFn1QaY3",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Elegoo PLA Translucent2 @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Elegoo/Elegoo%20PLA%20Translucent2%20%40base.json"
+    }
+  ],
+  "Anycubic": [
+    {
+      "name": "PLA",
+      "filament_id": "OFmjN2bc",
+      "nozzle": [
+        200,
+        200
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Anycubic PLA @Anycubic Kobra 2 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA%20%40Anycubic%20Kobra%202%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "PLA+",
+      "filament_id": "OFnmp6rt",
+      "nozzle": [
+        230,
+        230
+      ],
+      "bed": [
+        45,
+        45
+      ],
+      "orca_profile": "Anycubic PLA+ @Anycubic Kobra 3 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA%2B%20%40Anycubic%20Kobra%203%200.4%20nozzle.json"
+    },
+    {
+      "name": "PLA High Speed",
+      "filament_id": "OFjVOWfJ",
+      "nozzle": [
+        210,
+        210
+      ],
+      "bed": [
+        45,
+        45
+      ],
+      "orca_profile": "Anycubic PLA High Speed @Anycubic Kobra 3 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA%20High%20Speed%20%40Anycubic%20Kobra%203%200.4%20nozzle.json"
+    },
+    {
+      "name": "PLA Silk",
+      "filament_id": "OFFwJWea",
+      "nozzle": [
+        210,
+        210
+      ],
+      "bed": [
+        65,
+        65
+      ],
+      "orca_profile": "Anycubic PLA Silk @Anycubic Kobra 3 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA%20Silk%20%40Anycubic%20Kobra%203%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "PLA-CF",
+      "filament_id": "OFZ0mR5b",
+      "nozzle": [
+        225,
+        225
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Anycubic PLA-CF @Anycubic Kobra S1 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA-CF%20%40Anycubic%20Kobra%20S1%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "PETG",
+      "filament_id": "OFo6n2pB",
+      "nozzle": [
+        230,
+        230
+      ],
+      "bed": [
+        45,
+        45
+      ],
+      "orca_profile": "Anycubic PETG @Anycubic Kobra 3 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PETG%20%40Anycubic%20Kobra%203%200.4%20nozzle.json"
+    },
+    {
+      "name": "PETG-CF",
+      "filament_id": "OF9UJOGF",
+      "nozzle": [
+        250,
+        250
+      ],
+      "bed": [
+        75,
+        75
+      ],
+      "orca_profile": "Anycubic PETG-CF @Anycubic Kobra S1 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PETG-CF%20%40Anycubic%20Kobra%20S1%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "ABS",
+      "filament_id": "OF223rZv",
+      "nozzle": [
+        250,
+        250
+      ],
+      "bed": [
+        95,
+        95
+      ],
+      "orca_profile": "Anycubic ABS @Anycubic Kobra 3 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20ABS%20%40Anycubic%20Kobra%203%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "ASA",
+      "filament_id": "OF0yFLkY",
+      "nozzle": [
+        270,
+        270
+      ],
+      "bed": [
+        45,
+        45
+      ],
+      "orca_profile": "Anycubic ASA @Anycubic Kobra 3 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20ASA%20%40Anycubic%20Kobra%203%200.4%20nozzle.json"
+    },
+    {
+      "name": "TPU",
+      "filament_id": "OFMsDGbs",
+      "nozzle": [
+        205,
+        205
+      ],
+      "bed": [
+        65,
+        65
+      ],
+      "orca_profile": "Anycubic TPU @Anycubic Kobra 3 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20TPU%20%40Anycubic%20Kobra%203%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "TPU 68D",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PC",
+      "filament_id": "OFZtkHRq",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        110,
+        110
+      ],
+      "orca_profile": "Anycubic PC @Anycubic Kobra S1 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PC%20%40Anycubic%20Kobra%20S1%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "PA6-CF",
+      "filament_id": "OFQe7sAx",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        110,
+        110
+      ],
+      "orca_profile": "Anycubic PA6-CF @Anycubic Kobra S1 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PA6-CF%20%40Anycubic%20Kobra%20S1%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "PET-CF",
+      "filament_id": "OFRhCTUg",
+      "nozzle": [
+        280,
+        280
+      ],
+      "bed": [
+        80,
+        80
+      ],
+      "orca_profile": "Anycubic PET-CF @Anycubic Kobra S1 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PET-CF%20%40Anycubic%20Kobra%20S1%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "PA",
+      "filament_id": "OFzS7zt4",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Anycubic PA @Anycubic Kobra S1 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PA%20%40Anycubic%20Kobra%20S1%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "PAHT-CF",
+      "filament_id": "OFaEuvNF",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Anycubic PAHT-CF @Anycubic Kobra S1 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PAHT-CF%20%40Anycubic%20Kobra%20S1%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "PC-CF",
+      "filament_id": "OFeIyhUx",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        110,
+        110
+      ],
+      "orca_profile": "Anycubic PC-CF @Anycubic Kobra S1 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PC-CF%20%40Anycubic%20Kobra%20S1%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "PC-GF",
+      "filament_id": "OFxJRuVF",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        110,
+        110
+      ],
+      "orca_profile": "Anycubic PC-GF @Anycubic Kobra S1 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PC-GF%20%40Anycubic%20Kobra%20S1%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "PEBA",
+      "filament_id": "OFjLAYgO",
+      "nozzle": [
+        230,
+        230
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Anycubic PEBA @Anycubic Kobra S1 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PEBA%20%40Anycubic%20Kobra%20S1%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "PEBA 95A",
+      "filament_id": "OFUaHEO9",
+      "nozzle": [
+        230,
+        230
+      ],
+      "bed": [
+        65,
+        65
+      ],
+      "orca_profile": "Anycubic PEBA 95A @Anycubic Kobra 3 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PEBA%2095A%20%40Anycubic%20Kobra%203%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "PLA Galaxy",
+      "filament_id": "OF80Qbpq",
+      "nozzle": [
+        210,
+        210
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Anycubic PLA Galaxy @Anycubic Kobra 3 V2 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA%20Galaxy%20%40Anycubic%20Kobra%203%20V2%200.4%20nozzle.json"
+    },
+    {
+      "name": "PLA Glow",
+      "filament_id": "OF5PtjTp",
+      "nozzle": [
+        210,
+        210
+      ],
+      "bed": [
+        45,
+        45
+      ],
+      "orca_profile": "Anycubic PLA Glow @Anycubic Kobra 3 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA%20Glow%20%40Anycubic%20Kobra%203%200.4%20nozzle.json"
+    },
+    {
+      "name": "PLA Luminous",
+      "filament_id": "OFIgbDHq",
+      "nozzle": [
+        190,
+        190
+      ],
+      "bed": [
+        65,
+        65
+      ],
+      "orca_profile": "Anycubic PLA Luminous @Anycubic Kobra 3 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA%20Luminous%20%40Anycubic%20Kobra%203%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "PLA Marble",
+      "filament_id": "OFCSyK66",
+      "nozzle": [
+        210,
+        210
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Anycubic PLA Marble @Anycubic Kobra 3 V2 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA%20Marble%20%40Anycubic%20Kobra%203%20V2%200.4%20nozzle.json"
+    },
+    {
+      "name": "PLA Matte",
+      "filament_id": "OFIE3vOf",
+      "nozzle": [
+        210,
+        210
+      ],
+      "bed": [
+        45,
+        45
+      ],
+      "orca_profile": "Anycubic PLA Matte @Anycubic Kobra 3 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA%20Matte%20%40Anycubic%20Kobra%203%200.4%20nozzle.json"
+    },
+    {
+      "name": "PLA Metal",
+      "filament_id": "OF5F0S66",
+      "nozzle": [
+        210,
+        210
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Anycubic PLA Metal @Anycubic Kobra 3 V2 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA%20Metal%20%40Anycubic%20Kobra%203%20V2%200.4%20nozzle.json"
+    },
+    {
+      "name": "PLA SE",
+      "filament_id": "OFCp3Bgo",
+      "nozzle": [
+        210,
+        210
+      ],
+      "bed": [
+        45,
+        45
+      ],
+      "orca_profile": "Anycubic PLA SE @Anycubic Kobra 3 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA%20SE%20%40Anycubic%20Kobra%203%200.4%20nozzle.json"
+    },
+    {
+      "name": "PLA Slik",
+      "filament_id": "OFrGJ4tR",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        45,
+        45
+      ],
+      "orca_profile": "Anycubic PLA Slik @Anycubic Kobra 3 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA%20Slik%20%40Anycubic%20Kobra%203%200.4%20nozzle.json"
+    },
+    {
+      "name": "PLA Translucent",
+      "filament_id": "OF7c9fln",
+      "nozzle": [
+        210,
+        210
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Anycubic PLA Translucent @Anycubic Kobra 3 V2 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PLA%20Translucent%20%40Anycubic%20Kobra%203%20V2%200.4%20nozzle.json"
+    },
+    {
+      "name": "PVA",
+      "filament_id": "OFTkj6DR",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Anycubic PVA @Anycubic Kobra S1 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20PVA%20%40Anycubic%20Kobra%20S1%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "TPU 95A",
+      "filament_id": "OFML2aVd",
+      "nozzle": [
+        205,
+        205
+      ],
+      "bed": [
+        35,
+        35
+      ],
+      "orca_profile": "Anycubic TPU 95A @Anycubic Kobra S1 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20TPU%2095A%20%40Anycubic%20Kobra%20S1%20Max%200.4%20nozzle.json"
+    },
+    {
+      "name": "TPU for ACE",
+      "filament_id": "OF0FfcAG",
+      "nozzle": [
+        205,
+        205
+      ],
+      "bed": [
+        35,
+        35
+      ],
+      "orca_profile": "Anycubic TPU for ACE @Anycubic Kobra S1 Max 0.4 nozzle",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Anycubic/filament/Anycubic%20TPU%20for%20ACE%20%40Anycubic%20Kobra%20S1%20Max%200.4%20nozzle.json"
+    }
+  ],
+  "eSun": [
+    {
+      "name": "PLA",
+      "filament_id": "OFTcE0nA",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "eSUN PLA-Basic @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/eSUN/eSUN%20PLA-Basic%20%40base.json"
+    },
+    {
+      "name": "PLA+",
+      "filament_id": "OFqINlYj",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "eSUN PLA+ @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/eSUN/eSUN%20PLA%2B%20%40base.json"
+    },
+    {
+      "name": "PLA-HS",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA+-HS",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-SS",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-ST",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-Lite",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-LW",
+      "filament_id": "OFRzR5mi",
+      "nozzle": [
+        243,
+        243
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "eSUN ePLA-LW @System",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/eSUN/eSUN%20ePLA-LW%20%40System.json"
+    },
+    {
+      "name": "PLA Silk",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Matte",
+      "filament_id": "OFDETOM6",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "eSUN PLA-Matte @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/eSUN/eSUN%20PLA-Matte%20%40base.json"
+    },
+    {
+      "name": "PLA-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG",
+      "filament_id": "OF3kBrdA",
+      "nozzle": [
+        240,
+        240
+      ],
+      "bed": [
+        65,
+        65
+      ],
+      "orca_profile": "eSUN PETG @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/eSUN/eSUN%20PETG%20%40base.json"
+    },
+    {
+      "name": "PETG-HS",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG-ESD",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PET-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PET-FR",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS+",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS-HT",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "TPU 95A",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "TPU-HS",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "TPU-LW",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA12-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PAHT-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PC",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PC-HT",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PC-ESD",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PEBA-LW",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PVA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PEEK",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-Marble",
+      "filament_id": "OF7H3VJM",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "eSUN PLA-Marble @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/eSUN/eSUN%20PLA-Marble%20%40base.json"
+    }
+  ],
+  "Prusa": [
+    {
+      "name": "PLA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Blend",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-LW",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "rPLA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Woodfill",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG Matte",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PC Blend",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PC Blend-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA11",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA11-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PVB",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PP",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "TPU 95A",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    }
+  ],
+  "Eryone": [
+    {
+      "name": "PLA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA+",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-LW",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Silk",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Matte",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Wood",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Marble",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA High Speed",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG High Speed",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS+",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS-PC",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA-LW",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "TPU",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "TPU 90A",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PP",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PP-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PPA-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PPS-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    }
+  ],
+  "extrudr": [
+    {
+      "name": "PLA Basic",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA NX2",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA High Speed",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Tough",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "BioFusion",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Green-TEC",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Green-TEC Pro",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Green-TEC Pro CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "XPETG Matt",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "XPETG CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "XPETG REC",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PCTG",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA6-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA6-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA12",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA12-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PC/PBT",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PC/PBT-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PC-FR",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "FLEX Semisoft",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "FLEX Medium",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "FLEX Medium ESD",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "FLEX Hard",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "FLEX Hard CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "FLEX Hard Pro",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    }
+  ],
+  "Bambu Lab": [
+    {
+      "name": "PLA",
+      "filament_id": "OFoiVqVM",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Basic @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Basic%20%40base.json"
+    },
+    {
+      "name": "PLA Matte",
+      "filament_id": "OFXIbw5D",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Matte @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Matte%20%40base.json"
+    },
+    {
+      "name": "PLA-CF",
+      "filament_id": "OFEswT5W",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA-CF%20%40base.json"
+    },
+    {
+      "name": "PLA Aero",
+      "filament_id": "OFBSW57R",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Aero @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Aero%20%40base.json"
+    },
+    {
+      "name": "PETG HF",
+      "filament_id": "OFovEIbw",
+      "nozzle": [
+        245,
+        245
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Bambu PETG HF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PETG%20HF%20%40base.json"
+    },
+    {
+      "name": "PETG-CF",
+      "filament_id": "OFTRZ8Y4",
+      "nozzle": [
+        255,
+        255
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Bambu PETG-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PETG-CF%20%40base.json"
+    },
+    {
+      "name": "ABS",
+      "filament_id": "OFhuaUQB",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu ABS @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20ABS%20%40base.json"
+    },
+    {
+      "name": "ABS-GF",
+      "filament_id": "OFknl9Iz",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu ABS-GF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20ABS-GF%20%40base.json"
+    },
+    {
+      "name": "ASA",
+      "filament_id": "OFfBpSRI",
+      "nozzle": [
+        270,
+        270
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu ASA @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20ASA%20%40base.json"
+    },
+    {
+      "name": "ASA-CF",
+      "filament_id": "OF0wBGNx",
+      "nozzle": [
+        275,
+        275
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu ASA-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20ASA-CF%20%40base.json"
+    },
+    {
+      "name": "ASA Aero",
+      "filament_id": "OFXzQ4yL",
+      "nozzle": [
+        270,
+        270
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu ASA-Aero @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20ASA-Aero%20%40base.json"
+    },
+    {
+      "name": "PC",
+      "filament_id": "OFKhMPeX",
+      "nozzle": [
+        280,
+        280
+      ],
+      "bed": [
+        110,
+        110
+      ],
+      "orca_profile": "Bambu PC @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PC%20%40base.json"
+    },
+    {
+      "name": "TPU 95A HF",
+      "filament_id": "OFvKUnLh",
+      "nozzle": [
+        230,
+        230
+      ],
+      "bed": [
+        35,
+        35
+      ],
+      "orca_profile": "Bambu TPU 95A HF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20TPU%2095A%20HF%20%40base.json"
+    },
+    {
+      "name": "TPU for AMS",
+      "filament_id": "OFIBbYO5",
+      "nozzle": [
+        230,
+        230
+      ],
+      "bed": [
+        35,
+        35
+      ],
+      "orca_profile": "Bambu TPU for AMS @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20TPU%20for%20AMS%20%40base.json"
+    },
+    {
+      "name": "PAHT-CF",
+      "filament_id": "OF2VFe4J",
+      "nozzle": [
+        280,
+        280
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu PAHT-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PAHT-CF%20%40base.json"
+    },
+    {
+      "name": "PA6-CF",
+      "filament_id": "OFniMuTN",
+      "nozzle": [
+        275,
+        275
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu PA6-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PA6-CF%20%40base.json"
+    },
+    {
+      "name": "PA6-GF",
+      "filament_id": "OFNk8bxk",
+      "nozzle": [
+        280,
+        280
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu PA6-GF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PA6-GF%20%40base.json"
+    },
+    {
+      "name": "PET-CF",
+      "filament_id": "OFHa48An",
+      "nozzle": [
+        270,
+        270
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu PET-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PET-CF%20%40base.json"
+    },
+    {
+      "name": "PPA-CF",
+      "filament_id": "OF54B0S0",
+      "nozzle": [
+        290,
+        290
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu PPA-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PPA-CF%20%40base.json"
+    },
+    {
+      "name": "PPS-CF",
+      "filament_id": "OF4RvVuU",
+      "nozzle": [
+        320,
+        320
+      ],
+      "bed": [
+        110,
+        110
+      ],
+      "orca_profile": "Bambu PPS-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PPS-CF%20%40base.json"
+    },
+    {
+      "name": "PVA",
+      "filament_id": "OFzyIxba",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PVA @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PVA%20%40base.json"
+    },
+    {
+      "name": "PA-CF",
+      "filament_id": "OFFNYwWR",
+      "nozzle": [
+        280,
+        280
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu PA-CF @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PA-CF%20%40base.json"
+    },
+    {
+      "name": "PC FR",
+      "filament_id": "OFg57Nmc",
+      "nozzle": [
+        280,
+        280
+      ],
+      "bed": [
+        110,
+        110
+      ],
+      "orca_profile": "Bambu PC FR @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PC%20FR%20%40base.json"
+    },
+    {
+      "name": "PETG Basic",
+      "filament_id": "OFFvzqcd",
+      "nozzle": [
+        255,
+        255
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Bambu PETG Basic @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PETG%20Basic%20%40base.json"
+    },
+    {
+      "name": "PETG Matte",
+      "filament_id": "OFdyfQvU",
+      "nozzle": [
+        255,
+        255
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Bambu PETG Matte @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PETG%20Matte%20%40base.json"
+    },
+    {
+      "name": "PETG Translucent",
+      "filament_id": "OFwPrlCM",
+      "nozzle": [
+        245,
+        245
+      ],
+      "bed": [
+        70,
+        70
+      ],
+      "orca_profile": "Bambu PETG Translucent @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PETG%20Translucent%20%40base.json"
+    },
+    {
+      "name": "PLA Dynamic",
+      "filament_id": "OFDGigEI",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Dynamic @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Dynamic%20%40base.json"
+    },
+    {
+      "name": "PLA Galaxy",
+      "filament_id": "OFQ3e56w",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Galaxy @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Galaxy%20%40base.json"
+    },
+    {
+      "name": "PLA Glow",
+      "filament_id": "OFEkPBwx",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Glow @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Glow%20%40base.json"
+    },
+    {
+      "name": "PLA Impact",
+      "filament_id": "OFTGHyNC",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Impact @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Impact%20%40base.json"
+    },
+    {
+      "name": "PLA Lite",
+      "filament_id": "OFnfxTvi",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Lite @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Lite%20%40base.json"
+    },
+    {
+      "name": "PLA Marble",
+      "filament_id": "OF9OlTWH",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Marble @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Marble%20%40base.json"
+    },
+    {
+      "name": "PLA Metal",
+      "filament_id": "OFrKLeE3",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Metal @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Metal%20%40base.json"
+    },
+    {
+      "name": "PLA Pure",
+      "filament_id": "OFTHDCqA",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Pure @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Pure%20%40base.json"
+    },
+    {
+      "name": "PLA Silk",
+      "filament_id": "OFEGNJD4",
+      "nozzle": [
+        230,
+        230
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Silk @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Silk%20%40base.json"
+    },
+    {
+      "name": "PLA Silk+",
+      "filament_id": "OFUanySo",
+      "nozzle": [
+        230,
+        230
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Silk+ @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Silk%2B%20%40base.json"
+    },
+    {
+      "name": "PLA Sparkle",
+      "filament_id": "OFDxfPgH",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Sparkle @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Sparkle%20%40base.json"
+    },
+    {
+      "name": "PLA Tough",
+      "filament_id": "OFaQMgRH",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Tough @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Tough%20%40base.json"
+    },
+    {
+      "name": "PLA Tough+",
+      "filament_id": "OF342jVN",
+      "nozzle": [
+        245,
+        245
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Tough+ @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Tough%2B%20%40base.json"
+    },
+    {
+      "name": "PLA Translucent",
+      "filament_id": "OFFbSnCD",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Translucent @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Translucent%20%40base.json"
+    },
+    {
+      "name": "PLA Wood",
+      "filament_id": "OFMjtqTC",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu PLA Wood @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20PLA%20Wood%20%40base.json"
+    },
+    {
+      "name": "Support for ABS",
+      "filament_id": "OFf6mfQO",
+      "nozzle": [
+        260,
+        260
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu Support for ABS @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20Support%20for%20ABS%20%40base.json"
+    },
+    {
+      "name": "Support For PA/PET",
+      "filament_id": "OFMTK0UC",
+      "nozzle": [
+        280,
+        280
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu Support For PA/PET @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20Support%20For%20PA%20PET%20%40base.json"
+    },
+    {
+      "name": "Support For PLA",
+      "filament_id": "OFAnyRUI",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu Support For PLA @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20Support%20For%20PLA%20%40base.json"
+    },
+    {
+      "name": "Support For PLA/PETG",
+      "filament_id": "OFIfnzxC",
+      "nozzle": [
+        210,
+        210
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "Bambu Support For PLA/PETG @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20Support%20For%20PLA-PETG%20%40base.json"
+    },
+    {
+      "name": "Support G",
+      "filament_id": "OFQHiNJs",
+      "nozzle": [
+        280,
+        280
+      ],
+      "bed": [
+        100,
+        100
+      ],
+      "orca_profile": "Bambu Support G @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20Support%20G%20%40base.json"
+    },
+    {
+      "name": "Support W",
+      "filament_id": "OFsHSVZc",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "Bambu Support W @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20Support%20W%20%40base.json"
+    },
+    {
+      "name": "TPU 85A",
+      "filament_id": "OFlfuj2k",
+      "nozzle": [
+        225,
+        225
+      ],
+      "bed": [
+        35,
+        35
+      ],
+      "orca_profile": "Bambu TPU 85A @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20TPU%2085A%20%40base.json"
+    },
+    {
+      "name": "TPU 90A",
+      "filament_id": "OFtkLO6q",
+      "nozzle": [
+        225,
+        225
+      ],
+      "bed": [
+        35,
+        35
+      ],
+      "orca_profile": "Bambu TPU 90A @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20TPU%2090A%20%40base.json"
+    },
+    {
+      "name": "TPU 95A",
+      "filament_id": "OFVCkX5w",
+      "nozzle": [
+        230,
+        230
+      ],
+      "bed": [
+        35,
+        35
+      ],
+      "orca_profile": "Bambu TPU 95A @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/Bambu/Bambu%20TPU%2095A%20%40base.json"
+    }
+  ],
+  "colorFab": [
+    {
+      "name": "PLA-PHA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-LW",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-LW HT",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA High Speed Pro",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "rPLA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Woodfill",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Corkfill",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Bronzefill",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Copperfill",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Steelfill",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Stonefill",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "rPETG",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "LW-PET",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "LW-PET FLEX",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PET High Speed",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA-LW",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "nGen",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "nGen FLEX",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "XT",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "XT-CF20",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "TPU 85A",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "TPU 95A",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "varioShore TPU",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PEBA 40D",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PEBA 45D",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    }
+  ],
+  "Creality": [
+    {
+      "name": "PLA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA+",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Hyper PLA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Silk",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Matte",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Wood",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Hyper PETG",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Hyper ABS",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "TPU",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PC",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PPA-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "Hyper PLA-CF",
+      "filament_id": "OFGwT5Av",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        45,
+        45
+      ],
+      "orca_profile": "Creality Hyper PLA-CF @Ender-5Max-all",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/Creality/filament/Creality%20Hyper%20PLA-CF%20%40Ender-5Max-all.json"
+    }
+  ],
+  "Nobufil": [
+    {
+      "name": "PLAx",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLAx CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLAx GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PCTG",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PCTG-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABSx",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABSx ESD",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASAx CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PCx",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PCx CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    }
+  ],
+  "SUNLU": [
+    {
+      "name": "PLA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA+",
+      "filament_id": "OFMUWNkp",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "SUNLU PLA+ @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/SUNLU/SUNLU%20PLA%2B%20%40base.json"
+    },
+    {
+      "name": "PLA+ 2.0",
+      "filament_id": "OFHmPYRy",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "SUNLU PLA+ 2.0 @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/SUNLU/SUNLU%20PLA%2B%202.0%20%40base.json"
+    },
+    {
+      "name": "PLA Meta",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA-LW",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Silk",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Matte",
+      "filament_id": "OFpW4gdi",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "SUNLU PLA Matte @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/SUNLU/SUNLU%20PLA%20Matte%20%40base.json"
+    },
+    {
+      "name": "PLA Wood",
+      "filament_id": "OFLJ8S6I",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "SUNLU Wood PLA @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/SUNLU/SUNLU%20Wood%20PLA%20%40base.json"
+    },
+    {
+      "name": "PLA-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA High Speed",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG",
+      "filament_id": "OF2GCW1l",
+      "nozzle": [
+        245,
+        245
+      ],
+      "bed": [
+        60,
+        60
+      ],
+      "orca_profile": "SUNLU PETG @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/SUNLU/SUNLU%20PETG%20%40base.json"
+    },
+    {
+      "name": "PETG 2.0",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PETG-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS-FR",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ABS-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "ASA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "TPU 90A",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "TPU 95A",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PCL",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PP",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA6-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA6-GF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PA12-CF",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PC",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PC-ABS",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PVA",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PVB",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PEEK",
+      "filament_id": null,
+      "nozzle": null,
+      "bed": null
+    },
+    {
+      "name": "PLA Marble",
+      "filament_id": "OFxUwUeW",
+      "nozzle": [
+        220,
+        220
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "SUNLU PLA Marble @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/SUNLU/SUNLU%20Marble%20PLA%20%40base.json"
+    },
+    {
+      "name": "Silk PLA+",
+      "filament_id": "OFpPGSKG",
+      "nozzle": [
+        230,
+        230
+      ],
+      "bed": [
+        55,
+        55
+      ],
+      "orca_profile": "SUNLU Silk PLA+ @base",
+      "orca_source": "https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/resources/profiles/OrcaFilamentLibrary/filament/SUNLU/SUNLU%20Silk%20PLA%2B%20%40base.json"
+    }
+  ]
+}

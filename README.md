@@ -1,0 +1,79 @@
+# ACE 2 Pro for Elegoo Centauri Carbon 1
+
+**Independent community add-on for COSMOS — version 2.9.0.**
+
+[Installation guide](ACE_2_9_0_Final/README.md) · [Quick start](docs/QUICKSTART.md) · [Panel guide](docs/PANEL_GUIDE.md) · [Release notes](RELEASE_NOTES.md)
+
+This project enables one Anycubic ACE 2 Pro (four lanes) on a CC1 using the native AFC integration in COSMOS. It extends the existing AFC widget in both Fluidd and Mainsail rather than replacing the original printer software.
+
+## Web interfaces
+
+The ACE integration extends the native AFC card in both supported web interfaces. The following screenshots show the same physical printer using Fluidd and Mainsail.
+
+### Fluidd
+
+![ACE 2 Pro — native AFC card in Fluidd](docs/images/fluidd/overview.webp)
+
+### Mainsail
+
+![ACE 2 Pro — native AFC card in Mainsail](docs/images/mainsail/overview.webp)
+
+See the [illustrated panel guide](docs/PANEL_GUIDE.md) for the action menu, filament management, settings, calibration dialogs and encoder diagnostics.
+
+*Screenshots show an individual printer configuration. Filament path lengths, speeds and temperatures are examples, not installation defaults.*
+
+## Supported system
+
+| Component | Supported baseline |
+| --- | --- |
+| Printer | Elegoo Centauri Carbon 1 |
+| Filament changer | Anycubic ACE 2 Pro, one unit |
+| Firmware | COSMOS 26.11.0 |
+| AFC | Native 1.2.16 shipped with the supported COSMOS build |
+| Web interface | Fluidd 1.38.1 or supported CC1 Mainsail 2.19.0 |
+| Hardware | COSMOS CANVAS toolhead and matching sensors; native CANVAS feeder disabled |
+
+Other versions and hardware combinations are not claimed to be compatible. COSMOS is a resource-constrained system; do not bypass the installer's compatibility checks.
+
+## Features
+
+- Native AFC integration with filament loading, unloading and multicolour tool changes.
+- Feed Assist and Infinite Spool.
+- Fluidd and Mainsail integration, filament and material management, encoder diagnostics and calibration tools.
+- Local installer with version detection, configuration review, update, repair, recovery and uninstall.
+- Existing user configuration and calibration values preserved on supported upgrades.
+
+## Getting started
+
+[Quick start](docs/QUICKSTART.md) · [Panel guide](docs/PANEL_GUIDE.md)
+
+Installation uses a shallow clone of the fixed `v2.9.0` tag directly on the printer over SSH. Git 2.53.0 is confirmed on the author's CC1.
+
+```sh
+cd /user-resource && \
+git clone --depth 1 --branch v2.9.0 https://github.com/donnie207/ACE2Pro-CC1-COSMOS.git && \
+cd ACE2Pro-CC1-COSMOS/ACE_2_9_0_Final && \
+python3 install.py check --diff
+```
+
+This only downloads and checks the package. Read the [quick start](docs/QUICKSTART.md) and [full installation and calibration instructions](ACE_2_9_0_Final/README.md) before running the installer. Internet access on the printer is required for the Git download. No separate installation ZIP is published.
+
+**Important:** Remove all filament from the path before a first installation. The printer must be completely idle. The first-install values are conservative placeholders, not measured dimensions. Calibrate all necessary filament paths and the Bowden length before normal loading or printing; no hard calibration lockout is implemented. Observe the first load/unload test.
+
+The installer is restricted to the supported system baseline and refuses unsupported or ambiguous configuration conflicts.
+
+## Validation and limitations
+
+Recorded software validation includes transport, installer and browser tests. The author confirmed both web interfaces, loading, unloading and a successful two-colour print on one CC1 using the release's transport logic. Independent first installation on a second physical CC1, real power-loss recovery and disconnected-device hardware startup remain unconfirmed. The revised catalog and Mainsail select styling have software validation only. The anonymous GitHub clone on a physical CC1 also remains unverified. See the [validation record](docs/VALIDATION.md).
+
+## Project status — no support or maintenance commitment
+
+This is a private hobby project shared with the community as-is. It is not a commercial product and is not affiliated with or endorsed by Elegoo, Anycubic, OpenCentauri or AFCProject.
+
+No individual support, bug fixes, feature requests, future updates or compatibility with future firmware versions are promised. Installation and use are at your own risk, subject to applicable law and the applicable license terms. Other developers may maintain or fork the project under the applicable license.
+
+## License and credits
+
+Software license: GNU GPL version 3; see [LICENSE](LICENSE) and [source origins and licensing](ACE_2_9_0_Final/THIRD_PARTY.md).
+
+Thanks to [OpenCentauri/COSMOS](https://github.com/OpenCentauri/cosmos), [AFCProject](https://github.com/AFCProject/AFC-Klipper-Add-On), [CosmoACE AFC](https://github.com/shawn-makes-stuff/cosmoace_afc), [multiACE](https://github.com/decay71/multiACE), Kalico, Fluidd, Mainsail and OrcaSlicer contributors. The installed upstream application distributions are not bundled in the add-on. The [factory catalog](docs/CATALOG.md) and [catalog data license notice](docs/CATALOG_LICENSE.md) describe the separate Orca-derived data, attribution and applicable rights.
