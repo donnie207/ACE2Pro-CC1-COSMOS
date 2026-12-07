@@ -21,6 +21,6 @@ Use the Git installation method in the [quick start](docs/QUICKSTART.md) and [co
 
 ## Validation
 
-The author confirmed both supported interfaces, loading/unloading and a successful two-colour print on one physical CC1. Software validation covers transport, installer and browser checks; the catalog revision and Mainsail select styling have not been retested on hardware. Independent first installation on another physical CC1, actual interrupted-power recovery, startup without an attached ACE and anonymous Git download on a physical CC1 remain unconfirmed. See the [validation record](docs/VALIDATION.md).
+The author confirmed both supported interfaces, loading/unloading and a successful two-colour print on one physical CC1. Software validation covers transport, installer and browser checks; the catalog revision and Mainsail select styling have not been retested on hardware. Startup with the ACE switched off, automatic late connection and restoration of the saved loaded-lane state were confirmed on the author's CC1. Independent first installation on another physical CC1, actual interrupted-power recovery, startup with the ACE cable physically disconnected and anonymous Git download on a physical CC1 remain unconfirmed. See the [validation record](docs/VALIDATION.md).
 
 Provided as-is, without individual support, maintenance or future firmware compatibility commitments. See [software licensing and credits](ACE_2_9_0_Final/THIRD_PARTY.md) and [catalog data licensing](docs/CATALOG_LICENSE.md).

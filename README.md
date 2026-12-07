@@ -74,7 +74,7 @@ The installer is restricted to the supported system baseline and refuses unsuppo
 
 ## Validation and limitations
 
-Recorded software validation includes transport, installer and browser tests. The author confirmed both web interfaces, loading, unloading and a successful two-colour print on one CC1 using the release's transport logic. Independent first installation on a second physical CC1, real power-loss recovery and disconnected-device hardware startup remain unconfirmed. The revised catalog and Mainsail select styling have software validation only. The anonymous GitHub clone on a physical CC1 also remains unverified. See the [validation record](docs/VALIDATION.md).
+Recorded software validation includes transport, installer and browser tests. The author confirmed both web interfaces, loading, unloading and a successful two-colour print on one CC1 using the release's transport logic. Startup with the ACE switched off, automatic late connection after powering it on and restoration of the saved loaded-lane state were also confirmed on the author's printer. Independent first installation on a second physical CC1, real power-loss recovery and startup with the ACE cable physically disconnected remain unconfirmed. The revised catalog and Mainsail select styling have software validation only. The anonymous GitHub clone on a physical CC1 also remains unverified. See the [validation record](docs/VALIDATION.md).
 
 ## Project status — no support or maintenance commitment
 
