@@ -34,7 +34,11 @@ Result: startup with an unpowered ACE, background connection retries, automatic 
 
 ## Git distribution validation
 
-A local tag-pinned shallow-clone simulation with the original software-tested package verified its package hashes, Python and JavaScript syntax, installer help and clean checkout. This was not an anonymous GitHub download, an installer check on a physical printer or an installation. Git 2.53.0 is available on the tested CC1. A practical anonymous clone and read-only installer check on a physical CC1 remain outstanding.
+A local tag-pinned shallow-clone simulation with the original software-tested package verified its package hashes, Python and JavaScript syntax, installer help and clean checkout. This was not an anonymous GitHub download, an installer check on a physical printer or an installation. Git 2.53.0 is available on the tested CC1. 
+
+### Public Git distribution on a physical CC1 — passed (2026-12-07)
+
+After public release, the documented shallow clone of tag `v2.9.0` over HTTPS succeeded directly on the physical CC1 with `GIT_TERMINAL_PROMPT=0` and no authentication prompt. `git rev-parse HEAD` returned `b825fc177da499d28590185a19755f56fa269aede7e5770f33d23f099b1f48cb`, the verified release commit. All 16 entries in `SHA256SUMS.txt` returned `OK`. The installer reported `Installed: 2.9.0 | package: 2.9.0`, `Interrupted work: False` and `Installed: 2.9.0 | Mode: already installed` for `check --diff` under COSMOS CC1 26.11.0. No update, configuration change or service restart was required or performed. This verifies the public distribution path and recognition of the existing installation; it is not an independent first installation. The public release tag is retained at the tested commit; this validation record is a subsequent documentation update.
 
 ## Catalog integration after the hardware test
 
@@ -48,7 +52,7 @@ A Chromium regression test using the original Mainsail 2.19.0 Vue/Vuetify runtim
 
 ### Physical printer verification — passed (2026-12-07)
 
-The current 2.9.0 package was downloaded from the private release-preparation repository and transferred to the physical CC1. The installer check identified an existing 2.9.0 installation and selected `Mode: same version`. The update succeeded. The expanded supply-length calibration dropdown in Mainsail was visually checked in both light and dark colour schemes; the option text was readable in both. This confirms the Mainsail dropdown colour correction in actual use. No new calibration or print test is claimed by this verification. The anonymous public Git clone remains unverified.
+The current 2.9.0 package was downloaded from the private release-preparation repository and transferred to the physical CC1. The installer check identified an existing 2.9.0 installation and selected `Mode: same version`. The update succeeded. The expanded supply-length calibration dropdown in Mainsail was visually checked in both light and dark colour schemes; the option text was readable in both. This confirms the Mainsail dropdown colour correction in actual use. No new calibration or print test is claimed by this verification. The subsequent public Git distribution test is recorded above.
 
 ## Limits
 
