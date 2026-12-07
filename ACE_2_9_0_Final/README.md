@@ -62,7 +62,7 @@ python3 install.py status && \
 python3 install.py check --diff
 ```
 
-Review the read-only plan. Resolve reported conflicts before continuing. Git 2.53.0 is available on the tested CC1; the anonymous public clone still needs a practical test.
+Review the read-only plan. Resolve reported conflicts before continuing. Git 2.53.0 is available on the tested CC1; the public tag-pinned clone and read-only installer check have passed on the physical CC1.
 
 **First installation** (empty filament path, idle printer):
 
