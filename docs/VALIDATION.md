@@ -57,3 +57,9 @@ The current 2.9.0 package was downloaded from the private release-preparation re
 ## Limits
 
 Only the documented COSMOS/AFC/frontend baseline is supported. First-install distances are placeholders and must be calibrated before normal loading or printing. No new hard calibration lockout is implemented. Unsupported or ambiguous configurations require manual review rather than bypassing safety checks. No individual support, maintenance or future compatibility is promised.
+
+## v2.9.1 validation
+
+144 offline tests passed on the final v2.9.1 driver in four separate processes (65 + 25 + 26 + 28). On one physical CC1, 24 of 25 hardware checks passed across the development versions, including a three-colour print and both runout scenarios. The 180-change endurance test remains pending. The full v2.9.1 installer has not yet been verified on physical hardware. The original v2.9.0 validation record remains historical evidence; independent installation on a second physical CC1 is unconfirmed.
+
+The four offline suites must be run independently because their test stubs share global module state in a combined discovery run. The driver source differs from the hardware-tested dev6g3 only in its version string. No native AFC source files were changed.

@@ -19,7 +19,7 @@ The [factory catalog](CATALOG.md) uses Orca regular-layer nozzle and textured-pl
 
 Automatic tool changes are disabled in bypass mode. Do not repeatedly command filament motion when calibration or the physical sensor/path state is uncertain. Follow the panel's prerequisites and error messages. Settings are read-only during printing or pause.
 
-Read the [quick start](QUICKSTART.md) and [full installation guide](../ACE_2_9_0_Final/README.md) and complete the required calibration before normal operation.
+Read the [quick start](QUICKSTART.md) and [full installation guide](../ACE_2_9_1_Final/README.md) and complete the required calibration before normal operation.
 
 ## Illustrated guide
 

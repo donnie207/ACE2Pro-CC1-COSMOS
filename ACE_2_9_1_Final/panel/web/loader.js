@@ -1,4 +1,4 @@
-// ACE dual frontend panel 2.9.0
+// ACE dual frontend panel 2.9.1
 (()=>{'use strict';
 // Extend the live native AFC widget; never clone its lane controls or Vue events.
 if(window.__aceNative34)return;window.__aceNative34=true;

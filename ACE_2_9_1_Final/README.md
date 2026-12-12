@@ -1,4 +1,4 @@
-# ACE 2 Pro for COSMOS CC1 — 2.9.0
+# ACE 2 Pro for COSMOS CC1 — 2.9.1
 
 Independent add-on for the Elegoo Centauri Carbon 1 and one Anycubic ACE 2 Pro (four lanes). Native AFC integration for Fluidd and Mainsail. This is not a separate printer firmware.
 
@@ -56,7 +56,7 @@ The sole documented distribution method is Git. No separate installation ZIP is 
 
 ```sh
 cd /user-resource && \
-git clone --depth 1 --branch v2.9.0 https://github.com/donnie207/ACE2Pro-CC1-COSMOS.git && \
+git clone --depth 1 --branch v2.9.1 https://github.com/donnie207/ACE2Pro-CC1-COSMOS.git && \
 cd ACE2Pro-CC1-COSMOS/ACE_2_9_0_Final && \
 python3 install.py status && \
 python3 install.py check --diff
@@ -71,6 +71,8 @@ python3 install.py install --idle-confirmed --empty-path-confirmed
 ```
 
 **Update of a supported existing native ACE installation** (idle printer):
+
+If the driver was manually replaced with a development patch, the installed manifest may still refer to the previous version. The normal check intentionally rejects modified installations. After reviewing the installed files and saving a backup, use `python3 install.py repair --idle-confirmed` only on a supported, idle printer and confirm the displayed plan. Do not manually edit the manifest or bypass the integrity checks.
 
 ```sh
 python3 install.py install --idle-confirmed
@@ -134,3 +136,8 @@ Uninstall removes only clearly identifiable managed files and configuration entr
 Automated tests used original COSMOS, AFC and frontend files, the real COSMOS/Kalico configuration parser, simulated services/filesystems and browser tests. Hardware validation on one CC1 using the release's transport logic successfully covered both web interfaces, loading/unloading and a two-colour print. The catalog was revised afterwards and has isolated software validation. A same-version update to the current 2.9.0 package succeeded on the physical CC1, and Mainsail dropdown readability was verified in both light and dark themes. Startup with the ACE switched off, automatic late connection and restoration of the saved loaded-lane state passed hardware validation. Independent first installation on another physical CC1 remains unconfirmed. Installation recovery was tested through simulated interruptions and failures.
 
 This is a completed hobby project provided as-is, with no individual support or maintenance commitment. See the [quick start](../docs/QUICKSTART.md), [panel guide](../docs/PANEL_GUIDE.md), [release notes](../RELEASE_NOTES.md), [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md).
+
+
+### v2.9.1 validation
+
+144 offline tests passed on the final v2.9.1 driver in four separate processes (65 + 25 + 26 + 28). On one physical CC1, 24 of 25 hardware checks passed across the development versions, including a three-colour print and both runout scenarios. The 180-change endurance test remains pending. The full v2.9.1 installer has not yet been verified on physical hardware. The original v2.9.0 validation record remains historical evidence; independent installation on a second physical CC1 is unconfirmed.

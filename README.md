@@ -1,8 +1,8 @@
 # ACE 2 Pro for Elegoo Centauri Carbon 1
 
-**Independent community add-on for COSMOS — version 2.9.0.**
+**Independent community add-on for COSMOS — version 2.9.1.**
 
-[Installation guide](ACE_2_9_0_Final/README.md) · [Quick start](docs/QUICKSTART.md) · [Panel guide](docs/PANEL_GUIDE.md) · [Release notes](RELEASE_NOTES.md)
+[Installation guide](ACE_2_9_1_Final/README.md) · [Quick start](docs/QUICKSTART.md) · [Panel guide](docs/PANEL_GUIDE.md) · [Release notes](RELEASE_NOTES.md) · [Changelog](CHANGELOG.md)
 
 This project enables one Anycubic ACE 2 Pro (four lanes) on a CC1 using the native AFC integration in COSMOS. It extends the existing AFC widget in both Fluidd and Mainsail rather than replacing the original printer software.
 
@@ -23,7 +23,7 @@ This project enables one Anycubic ACE 2 Pro (four lanes) on a CC1 using the nati
 
 **Printable hub mounting adapter:** For attaching the Anycubic four-to-one filament merger to the original external CC1 filament sensor, see the [printable hub adapter on Printables](https://www.printables.com/model/1820714-anycubic-filament-hub-to-elegoo-centauri-carbon-fi), referenced in [Shawn's original CosmoACE AFC project](https://github.com/shawn-makes-stuff/cosmoace_afc). Thanks to Shawn for sharing this hardware solution and the original integration work. The model is provided by its original source under its own terms; no model files are redistributed here.
 
-**Hardware modification is required.** A stock CC1 without the CANVAS toolhead board is not supported. The original CANVAS cable must be repinned at the mainboard-side connector before use with the ACE adapter. Do not repin the adapter itself or the other end of the CANVAS cable. Verify the connector pinout and electrical compatibility with both devices powered off and disconnected before wiring. The software does not perform hardware modifications. See the [CANVAS port wiring diagram and pin mapping](ACE_2_9_0_Final/README.md#canvas-port-wiring) before connecting the adapter.
+**Hardware modification is required.** A stock CC1 without the CANVAS toolhead board is not supported. The original CANVAS cable must be repinned at the mainboard-side connector before use with the ACE adapter. Do not repin the adapter itself or the other end of the CANVAS cable. Verify the connector pinout and electrical compatibility with both devices powered off and disconnected before wiring. The software does not perform hardware modifications. See the [CANVAS port wiring diagram and pin mapping](ACE_2_9_1_Final/README.md#canvas-port-wiring) before connecting the adapter.
 
 Other versions and hardware combinations are not claimed to be compatible. COSMOS is a resource-constrained system; do not bypass the installer's compatibility checks.
 
@@ -53,20 +53,32 @@ See the [illustrated panel guide](docs/PANEL_GUIDE.md) for the action menu, fila
 - Local installer with version detection, configuration review, update, repair, recovery and uninstall.
 - Existing user configuration and calibration values preserved on supported upgrades.
 
+### What's new in v2.9.1
+
+- Improved filament loading and unloading reliability.
+- Improved encoder-based filament movement and slip detection.
+- Improved recovery from filament transport errors.
+- Improved ACE 2 Pro communication and timeout handling.
+- Improved guided manual recovery during tool changes.
+- Improved Infinite Spool handling.
+- Improved filament parking accuracy after calibration.
+- Reduced unnecessary warnings and print interruptions.
+- Various stability improvements and bug fixes.
+
 ## Getting started
 
 [Quick start](docs/QUICKSTART.md) · [Panel guide](docs/PANEL_GUIDE.md)
 
-Installation uses a shallow clone of the fixed `v2.9.0` tag directly on the printer over SSH. Git 2.53.0 is available on the tested CC1.
+Installation uses a shallow clone of the fixed `v2.9.1` tag directly on the printer over SSH. Git 2.53.0 is available on the tested CC1.
 
 ```sh
 cd /user-resource && \
-git clone --depth 1 --branch v2.9.0 https://github.com/donnie207/ACE2Pro-CC1-COSMOS.git && \
+git clone --depth 1 --branch v2.9.1 https://github.com/donnie207/ACE2Pro-CC1-COSMOS.git && \
 cd ACE2Pro-CC1-COSMOS/ACE_2_9_0_Final && \
 python3 install.py check --diff
 ```
 
-This only downloads and checks the package. Read the [quick start](docs/QUICKSTART.md) and [full installation and calibration instructions](ACE_2_9_0_Final/README.md) before running the installer. Internet access on the printer is required for the Git download. No separate installation ZIP is published.
+This only downloads and checks the package. Read the [quick start](docs/QUICKSTART.md) and [full installation and calibration instructions](ACE_2_9_1_Final/README.md) before running the installer. Internet access on the printer is required for the Git download. No separate installation ZIP is published.
 
 **Important:** Remove all filament from the path before a first installation. The printer must be completely idle. The first-install values are conservative placeholders, not measured dimensions. Calibrate all necessary filament paths and the Bowden length before normal loading or printing; no hard calibration lockout is implemented. Observe the first load/unload test.
 
@@ -74,7 +86,7 @@ The installer is restricted to the supported system baseline and refuses unsuppo
 
 ## Validation and limitations
 
-Recorded software validation includes transport, installer and browser tests. Hardware validation on one CC1 using the release's transport logic successfully covered both web interfaces, loading, unloading and a two-colour print. Startup with the ACE switched off, automatic late connection after powering it on and restoration of the saved loaded-lane state also passed hardware validation. Independent first installation on a second physical CC1 remains unconfirmed. Installation recovery was tested using simulated interruptions and failures. The revised catalog has isolated software validation. After a successful same-version update to the current 2.9.0 package, the Mainsail supply-length calibration dropdown was visually verified on the physical CC1 in both light and dark themes; the option text was readable in both. The public tag-pinned GitHub download, all 16 package checksums and the read-only installer check passed on the physical CC1 without an authentication prompt. See the [validation record](docs/VALIDATION.md).
+144 offline tests passed on the final v2.9.1 driver in four separate processes (65 + 25 + 26 + 28). On one physical CC1, 24 of 25 hardware checks passed across the development versions, including a three-colour print and both runout scenarios. The 180-change endurance test remains pending. The full v2.9.1 installer has not yet been verified on physical hardware. The original v2.9.0 validation record remains historical evidence; independent installation on a second physical CC1 is unconfirmed. See the [validation record](docs/VALIDATION.md).
 
 ## Project status — no support or maintenance commitment
 
@@ -84,7 +96,7 @@ No individual support, bug fixes, feature requests, future updates or compatibil
 
 ## License and credits
 
-Software license: GNU GPL version 3; see [LICENSE](LICENSE) and [source origins and licensing](ACE_2_9_0_Final/THIRD_PARTY.md).
+Software license: GNU GPL version 3; see [LICENSE](LICENSE) and [source origins and licensing](ACE_2_9_1_Final/THIRD_PARTY.md).
 
 Thanks to [OpenCentauri/COSMOS](https://github.com/OpenCentauri/cosmos), [AFCProject](https://github.com/AFCProject/AFC-Klipper-Add-On), [CosmoACE AFC](https://github.com/shawn-makes-stuff/cosmoace_afc), [multiACE](https://github.com/decay71/multiACE), Kalico, Fluidd, Mainsail and OrcaSlicer contributors. The installed upstream application distributions are not bundled in the add-on. The [factory catalog](docs/CATALOG.md) and [catalog data license notice](docs/CATALOG_LICENSE.md) describe the separate Orca-derived data, attribution and applicable rights.
 

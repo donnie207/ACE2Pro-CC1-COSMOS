@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ACE 2 Pro / COSMOS CC1 2.9.0 installer (offline, no historical backups)."""
+"""ACE 2 Pro / COSMOS CC1 2.9.1 installer (offline, no historical backups)."""
 import argparse
 import configparser
 import fcntl

@@ -165,7 +165,7 @@ def build(src, view, frontend="fluidd"):
         if count!=1: raise RuntimeError("Unexpected Mainsail HTML")
     catalog=load_filament_catalog()
     catalog_tag='<script type="application/json" id="ace-filament-catalog">'+json.dumps(catalog,ensure_ascii=True).replace('<','\\u003c')+'</script>'
-    html = re.sub(r'</head\s*>',lambda m:catalog_tag+'<link rel="stylesheet" href="/ace-fluidd/native.css?v=2.9.0"><script defer src="/ace-fluidd/loader.js?v=2.9.0"></script></head>',html,flags=re.I)
+    html = re.sub(r'</head\s*>',lambda m:catalog_tag+'<link rel="stylesheet" href="/ace-fluidd/native.css?v=2.9.1"><script defer src="/ace-fluidd/loader.js?v=2.9.1"></script></head>',html,flags=re.I)
     for f in src.iterdir():
         if f.name not in ('index.html','sw.js'): (view/f.name).symlink_to(f)
     shutil.copytree(STATE/'web', view/'ace-fluidd')

@@ -1,10 +1,10 @@
 {
-  "version": "2.9.0",
+  "version": "2.9.1",
   "installer_schema": 2,
   "sha256": {
-    "ace2_cc1.py": "975284152de9e6af3b69863e3bf27ca69a7b69d078664622087a44983d3f5b8d",
-    "panel/panel_manager.py": "78930485fe85f83ed1d507b5f7efd2b0d6ec366055c7229ce986cb3d8eaa8243",
-    "panel/web/loader.js": "32bc42106d178c104f4dc35d45d53929db3fd005661bfb6b8623013b4777f7d4",
+    "ace2_cc1.py": "fdda646afa791f0c5722f072ef81fe068c24c9b9dc0e3e15e1dac590e862f51e",
+    "panel/panel_manager.py": "4bf638392e18135f4a337f0b5646df14aee4ccedaf1ead4c17d5144a16a5d390",
+    "panel/web/loader.js": "c8e7d36fa44019ca81e823aaca32d1ad50db9bdfdd819ab61d37e2099737d4cd",
     "panel/web/native.css": "256bd6b8ad67dd833b0438ddfd78f643adcd677d0a6a3991a94c4911d92ed9b3",
     "panel/web/filament_catalog.json": "c12589efb3c58f7a06f09c30aeb194792d90250c3cf68ae9186167adeb5684a9",
     "panel/ace-fluidd-panel.init": "a72b4cdb518c102f4d65d3bf9582a1b4d33da0838e769bffa5f35bcc9eeea04f",

@@ -19,7 +19,7 @@ import shutil
 import tempfile
 import uuid
 
-VERSION = '2.9.0'
+VERSION = '2.9.1'
 ACE2_MAX_SPEED = 100.0
 ACE2_SPEED_KEYS = ('max_feed_speed', 'feed_speed', 'retract_speed', 'load_approach_speed')
 INITIAL_APPROACH_CLEARANCE = 50
@@ -108,7 +108,7 @@ def _status_fields(payload, native):
         if set(sub) - {1, 2}:
             raise ValueError('unknown slot fields')
         state, filament = (_proto_scalar(sub, i) for i in (1, 2))
-        if state not in (0, 1, 2, 3) or filament not in (0, 1, 2):
+        if state not in (0, 1, 2, 3, 4) or filament not in (0, 1, 2):
             raise ValueError('moving/error/identifying slot')
         states.append(state)
     return work, assist, states
@@ -218,6 +218,8 @@ def install_decoder(unit):
         elif cmd == 6 and result.get('code') == 0:
             try:
                 work, assist, states = _status_fields(payload, native)
+                if states.count(4) == 1 and all(v in (0,4) for v in states):
+                    result['result']['cc1_verified_rollback_assist'] = True
                 # Explicit nonzero IDLE is mandatory. READY/EMPTY and no-assist
                 # are legal omitted proto3 scalars, never missing slot records.
                 if work == 1 and assist == 0 and all(state == 0 for state in states):
@@ -332,6 +334,8 @@ class CC1:
             bind_runout_scope(unit)
             if getattr(unit, "skip_factory_autostage", False) and str(raw.get("afc_ace2 " + self.unit_name.lower(), {}).get("skip_factory_autostage", "")).lower() == "true":
                 bind_initial_feed(unit, auto_distance=self.auto_initial_distance)
+            bind_manual_park_recovery(unit, raw)
+            bind_runout_policy(unit)
             self._activation_state = 'active'
         except Exception as exc:
             self._activation_state = 'failed'
@@ -1067,7 +1071,7 @@ def _preconditions(unit, lane, extruder, limit, *, cold_heater=None, runout=Fals
     # transport starts. Check configuration and ownership, not occupancy here.
     h, t = hub.state, lane.get_toolhead_pre_sensor_state()
     if runout:
-        require(cold_heater is None, 'infinite spool requires heated unload')
+        require(cold_heater is None, 'runout requires heated unload')
         require(all(type(v) in (bool, int) and v in (0, 1) for v in (h, t)),
                 f'unknown runout sensor state: hub={h!r}, toolhead={t!r}')
     else:
@@ -1077,8 +1081,8 @@ def _preconditions(unit, lane, extruder, limit, *, cold_heater=None, runout=Fals
     require(lane.extruder_obj is extruder and extruder.lane_loaded == lane.name,
             f'toolhead ownership mismatch: lane_loaded={extruder.lane_loaded!r}')
     # Native set_unloaded() can clear the lane flag without clearing the
-    # extruder's actual ownership. Only a verified native rollover permits it.
-    require(lane.tool_loaded or (runout and _native_infinite_rollover(unit, lane)),
+    # extruder's actual ownership. Only a verified native runout permits it.
+    require(lane.tool_loaded or (runout and _cc1_runout_unload(unit, lane)),
             f'{lane.name} tool_loaded={lane.tool_loaded!r}')
     require(math.isfinite(unit.retract_speed) and 0 < unit.retract_speed <= 100,
             f'unsupported ACE retract speed {unit.retract_speed!r}')
@@ -1096,27 +1100,730 @@ def _preconditions(unit, lane, extruder, limit, *, cold_heater=None, runout=Fals
     return hub, int(speed), int(cap), int(park)
 
 
-def _status_read(unit, ace, guard, *, encoder=False):
-    """Native two-second read timeout; tolerate transient lost read replies.
+# dev6: transient reply loss recovery. Only explicitly selected normal free
+# transport phases may replay a motion; no global monkeypatch of the driver.
+_CC1_ACK_TIMEOUTS = (2., 3., 4., 5.)
 
-    For stationary boundaries only. Never retry a motor command or use a
-    cached status as proof of readiness. A real error is not a timeout.
-    """
+
+def _cc1_comm_read(unit, ace, guard, method, params=None, *, exhausted_as_value=False,on_timeout=None):
     from extras.AFC_ACE2 import ACETimeoutError
-    reactor = unit.afc.reactor
-    for attempt in range(3):
+    for attempt, timeout in enumerate(_CC1_ACK_TIMEOUTS):
         guard()
         try:
-            status = (ace.send_command('get_feed_info', timeout=2.) if encoder else
-                      ace.get_status(timeout=2.))
-        except ACETimeoutError:
+            if method == 'get_status':
+                result = ace.get_status(timeout=timeout)
+            else:
+                result = ace.send_command(method, params=params, timeout=timeout)
+        except ACETimeoutError as exc:
+            if on_timeout is not None:
+                on_timeout()
             guard()
-            if attempt == 2:
+            if attempt == 3:
+                # Do not let a surrounding settling loop multiply four retries.
+                if exhausted_as_value:
+                    raise ValueError(f'CC1 {method}: reply retries exhausted') from exc
                 raise
-            reactor.pause(reactor.monotonic() + .5)
+            unit.logger.debug(f'CC1 communication: {method} timeout={timeout:g}s; '
+                                f'next={_CC1_ACK_TIMEOUTS[attempt+1]:g}s', only_debug=True)
         else:
             guard()
-            return status
+            return result
+
+
+def _cc1_free_ack(unit, slot, method, distance, rate, guard, path, baseline,
+                  *, encoder_limit=None, sensor_referenced=True, other=None, allow_empty=False):
+    """ACK recovery of one bounded, uncoupled movement.
+
+    Return None on normal ACK (the existing caller supervises the move).
+    Otherwise return (sensor_hit, motor_debit, encoder_credit, last_raw_row)
+    after STOP + stable measurement, with no outstanding movement.
+    `path` is local-only, returns True at the target, raises on unsafe path.
+    All retries share the ORIGINAL finite motor/encoder envelope. A repeated
+    per-command counter is not absolute proof of zero motion: debit its
+    possible travel conservatively and never credit the old encoder value.
+    No CMD76 or extra cyclic CMD6 while moving. No replay on device errors.
+    """
+    from extras.AFC_ACE2 import ACETimeoutError
+    ace = unit._ace
+    serial = ace._serial
+    reactor = unit.afc.reactor
+    now = reactor.monotonic
+    forward = method == 'feed_filament'
+    if method not in ('feed_filament', 'unwind_filament'):
+        raise ValueError('unsupported CC1 communication motion')
+    stop_method = 'stop_feed_filament' if forward else 'stop_unwind_filament'
+    motion_state = 'feeding' if forward else 'rollback'
+    distance = int(distance)
+    rate = int(rate)
+    encoder_limit = distance + 2 if encoder_limit is None else encoder_limit
+    if distance <= 0 or rate <= 0 or not math.isfinite(encoder_limit) or encoder_limit <= 0:
+        raise ValueError('invalid CC1 communication movement envelope')
+    if serial is None:
+        raise ValueError('no live ACE connection')
+
+    def connection():
+        if (unit._ace is not ace or not ace.connected or ace._serial is not serial
+                or unit.printer.is_shutdown()):
+            raise ValueError('CC1 communication connection changed')
+
+    def safe():
+        connection()
+        guard()
+        if set(unit._feed_assist_active) - ({other} if other is not None else set()) or unit._rollback_assist_active:
+            raise ValueError('CC1 communication requires inactive assists')
+        reached = path()
+        if type(reached) not in (bool, int) or reached not in (0, 1):
+            raise ValueError('unknown CC1 communication sensor state')
+        return bool(reached)
+
+    def status_motion(status, *, strict=True):
+        slots = status.get('slots') if isinstance(status, dict) else None
+        if (not isinstance(slots, list) or len(slots) != 4
+                or any(not isinstance(s, dict) or s.get('index') != i
+                       or s.get('status') not in ('ready', 'empty')
+                       or s.get('slot_status') not in (('ready', motion_state) if i == slot else ('ready','assisting') if i == other else ('ready',))
+                       for i, s in enumerate(slots))
+                or (not allow_empty and slots[slot]['status'] != 'ready')
+                or (other is None and status.get('feed_assist_count') != 0)):
+            raise ValueError('CC1 communication unexpected ACE slot state')
+        moving = slots[slot]['slot_status'] == motion_state
+        if not moving and not _stationary_target(status, slot, other):
+            if strict:
+                raise ValueError('CC1 communication idle state not verified')
+            return None  # a transitional heartbeat is not proof of idle
+        return moving
+
+    def status():
+        return status_motion(_cc1_comm_read(unit, ace, connection, 'get_status'), strict=False)
+
+    def confirmed_idle():
+        if status() is not False:
+            raise ValueError('CC1 communication motor not confirmed idle')
+
+    def valid_row(row):
+        if (not isinstance(row, dict)
+                or any(type(row.get(k)) is not int for k in ('steps', 'length', 'decoder'))
+                or row['steps'] < 0 or row['length'] < 0):
+            raise ValueError('invalid CC1 communication encoder row')
+        return dict(row)
+
+    def settled():
+        safe()
+        last = None
+        for _ in range(5):
+            confirmed_idle()
+            safe()
+            result = _cc1_comm_read(unit, ace, safe, 'get_feed_info')
+            sample = valid_row(result[FEED_INFO_KEY][slot])
+            _remember_encoder_sample(unit, ace, serial, result)
+            confirmed_idle()
+            safe()
+            if sample == last:
+                return sample
+            last = sample
+            reactor.pause(now() + .1)
+        raise ValueError('CC1 communication counters not stationary')
+
+    def async_stop():
+        # Even if the path guard failed, STOP the original connection only.
+        if unit._ace is ace and ace.connected and ace._serial is serial:
+            ace.send_command_async(stop_method, {'index': slot})
+
+    def stop_confirm():
+        _cc1_stop_verified(unit, ace, slot, stop_method, connection,
+                           lambda: status() is False)
+
+    before = valid_row(baseline) if baseline is not None else None
+    motor = encoder = 0
+    left = distance
+    if safe():
+        raise ValueError('CC1 communication target changed before start')
+    # The caller already proved stationary and read a baseline. No additional
+    # serial reads on the successful ACK path.
+    for attempt, timeout in enumerate(_CC1_ACK_TIMEOUTS):
+        if left <= 0 or safe():
+            raise ValueError('CC1 communication retry path or budget changed')
+        sent = now()
+        seen_stamp = sent
+        observed = False
+        idle_frames = 0
+        edge = False
+        fault = None
+
+        def observe():
+            nonlocal seen_stamp, observed, idle_frames
+            hit = safe()
+            stamp = getattr(unit, '_hw_status_time', None)
+            if stamp is not None and stamp > seen_stamp:
+                seen_stamp = stamp
+                active = status_motion(getattr(unit, '_cached_hw_status', None), strict=False)
+                if active is not None:
+                    observed = observed or active
+                    idle_frames = 0 if active else idle_frames + 1
+                else:
+                    idle_frames = 0
+            return hit
+
+        def monitor(eventtime):
+            nonlocal edge, fault
+            try:
+                edge = observe()
+                if not edge:
+                    return eventtime + .05
+            except Exception as exc:
+                fault = exc
+            async_stop()
+            return reactor.NEVER
+
+        timer = reactor.register_timer(monitor, now() + .05)
+        lost = False
+        try:
+            params = {'index': slot, 'length': left, 'speed': rate}
+            if not forward:
+                params['mode'] = 'normal'
+            ace.send_command(method, params, timeout=timeout)
+        except ACETimeoutError:
+            lost = True
+        except Exception:
+            async_stop()
+            raise
+        finally:
+            reactor.unregister_timer(timer)
+        try:
+            if fault is not None:
+                stop_confirm()
+                raise fault
+            # Preserve the fast ACK path. The original caller takes over
+            # supervision immediately; do not make a late heartbeat from the
+            # preceding phase an additional success criterion.
+            if attempt == 0 and not lost and not edge and not (observed and idle_frames):
+                if not safe():
+                    return None
+            edge = edge or observe()
+            if lost:
+                unit.logger.debug(f'CC1 communication: {method} ACK timeout={timeout:g}s; '
+                                    'STOP and measure before any retry', only_debug=True)
+            elif not edge:
+                # We already recovered an ACK loss. Finish this remaining
+                # finite leg without relying on the native waiter's departure
+                # observation (it may have finished during ACK wait).
+                deadline = sent + timeout + left / rate * 1.5 + 5.
+                while not edge and now() < deadline:
+                    edge = observe()
+                    if observed and idle_frames >= 2:
+                        break
+                    if not edge:
+                        reactor.pause(min(deadline, now() + .05))
+            stop_confirm()
+            if fault is not None:
+                raise fault
+            hit = safe()
+            if edge and not hit:
+                raise ValueError('CC1 communication sensor reoccupied after edge')
+            sample = settled()
+            if safe() != hit:
+                raise ValueError('CC1 communication sensor changed while stopped')
+            m = sample['length']
+            e = sample['decoder'] if forward else -sample['decoder']
+            if before is None:
+                if hit and sensor_referenced:
+                    return True, distance, 0, sample
+                raise ValueError('CC1 communication lacks pre-move encoder baseline')
+            if sample == before:
+                # The last per-motion row can be unchanged either because the
+                # command never ran or coincidentally ended on identical counts.
+                # If motion was observed, no safe new distance can be inferred.
+                if hit:
+                    debit = left  # physical endpoint; no further move in this phase
+                elif observed:
+                    raise ValueError('CC1 communication observed motion but counters unchanged')
+                elif not sensor_referenced and 0 <= m <= left + 2 and 0 <= e <= encoder_limit - encoder:
+                    raise ValueError('CC1 communication ambiguous position without sensor reference')
+                else:
+                    debit = m if 0 <= m <= left + 2 else 0
+                credit = 0
+            else:
+                if not (sample['steps'] > 0 and 0 <= m <= left + 2):
+                    raise ValueError('CC1 communication invalid stopped motor travel')
+                if hit and not (0 <= e <= encoder_limit - encoder):
+                    e = 0  # sensor-referenced success, no invalid encoder credit
+                if not 0 <= e <= encoder_limit - encoder:
+                    raise ValueError('CC1 communication invalid stopped encoder travel')
+                debit, credit = (left if m == 0 and e > 0 else m), e
+            motor += debit
+            encoder += credit
+            unit.logger.debug(f'CC1 communication: {method} attempt={attempt+1}/4, '
+                             f'motor_debit={motor}, encoder_credit={encoder}, sensor_hit={hit}', only_debug=True)
+            if hit:
+                return True, motor, encoder, sample
+            if not lost:
+                if sample == before or (debit <= 0 and credit <= 0):
+                    raise ValueError('CC1 communication acknowledged retry has no fresh travel')
+                return False, motor, encoder, sample
+            if sample != before and ((m >= left - 2 and m > 0) or (m == 0 and e > 0)):
+                # Entire finite request already executed despite lost ACK.
+                return False, motor, encoder, sample
+            # Bound ALL remaining commands by both motor and encoder envelopes.
+            # Never grant extra distance on an uncertain or repeated counter.
+            left = int(min(distance - motor, encoder_limit - encoder))
+            if attempt == 3 or left <= 0:
+                raise ValueError('CC1 communication motion retries or budget exhausted')
+            before = sample
+            unit.logger.debug(f'CC1 communication retry: {method} remaining={left} mm; '
+                                f'ACK timeout={_CC1_ACK_TIMEOUTS[attempt+1]:g}s', only_debug=True)
+        except Exception:
+            async_stop()
+            raise
+    raise ValueError('CC1 communication recovery exhausted')
+
+
+
+def _cc1_stop_verified(unit, ace, slot, method, guard, stationary):
+    """Fault path only. ACK alone is not proof of a stopped drive."""
+    from extras.AFC_ACE2 import ACETimeoutError
+    reactor = unit.afc.reactor
+    for timeout in _CC1_ACK_TIMEOUTS:
+        guard()
+        try:
+            ace.send_command(method, {'index': slot}, timeout=timeout)
+        except ACETimeoutError:
+            unit.logger.debug(f'CC1 communication: {method} ACK timeout={timeout:g}s', only_debug=True)
+        guard()
+        reactor.pause(reactor.monotonic() + .3)
+        if stationary():
+            reactor.pause(reactor.monotonic() + .1)
+            if stationary():
+                guard()
+                return
+    raise ValueError('CC1 communication STOP not confirmed')
+
+
+def _cc1_stationary_read(unit, ace, slot, guard, *, other=None, allow_empty=False):
+    status = _status_read(unit, ace, guard)
+    rows = status.get('slots', [])
+    if (len(rows) != 4 or any(r.get('index') != i or r.get('status') not in ('ready','empty')
+            or r.get('slot_status') not in (('ready','feeding','rollback') if i == slot else
+                ('ready','assisting') if i == other else ('ready',)) for i,r in enumerate(rows))
+            or (not allow_empty and rows[slot]['status'] != 'ready')):
+        raise ValueError('CC1 communication unexpected slot or firmware state')
+    return _stationary_target(status, slot, other)
+
+
+def _cc1_boundary_connection(unit, ace, serial, guard, slot, *, allow_empty=False):
+    """Reconnect only between completed phases, never rebind an active move.
+
+    Fast path does not query the ACE. Native reconnect/heartbeat owns the link.
+    On an actual loss, verify the same unit, path and two live idle frames.
+    Callers discard old encoder baselines before a new motion.
+    """
+    guard()
+    if _encoder_connection(unit,ace,serial):
+        return serial
+    if ace is None or unit._ace is not ace:
+        raise ValueError('CC1 ACE connection identity changed')
+    reactor=unit.afc.reactor
+    deadline=reactor.monotonic()+sum(_CC1_ACK_TIMEOUTS)
+    while not ace.connected or ace._serial is None:
+        guard()
+        if unit._ace is not ace or reactor.monotonic()>=deadline:
+            raise ValueError('CC1 ACE connection not restored at stationary boundary')
+        reactor.pause(min(deadline,reactor.monotonic()+.1))
+    serial=ace._serial
+    def check():
+        guard()
+        if not _encoder_connection(unit,ace,serial) or unit.printer.is_shutdown():
+            raise ValueError('CC1 ACE connection changed during boundary validation')
+    for i in range(2):
+        if not _cc1_stationary_read(unit,ace,slot,check,allow_empty=allow_empty):
+            raise ValueError('CC1 ACE stationary boundary not verified after reconnect')
+        if i==0:
+            reactor.pause(reactor.monotonic()+.1)
+    check()
+    unit.logger.debug('CC1 communication: reconnected at verified stationary boundary',only_debug=True)
+    return serial
+
+
+def _cc1_finish_after_wait(unit, ace, slot, method, guard, path, baseline,
+                           distance, encoder_limit, *, other=None, allow_empty=False):
+    """Only after a failed native waiter. No replay; prove the actual endpoint
+    or a fresh directional stopped row for the existing caller to evaluate."""
+    serial = ace._serial
+    reactor = unit.afc.reactor
+    def check():
+        guard()
+        if not _encoder_connection(unit, ace, serial) or unit._last_move_error is not None:
+            raise ValueError('CC1 completion recovery lost connection or firmware error')
+    def stationary():
+        return _cc1_stationary_read(unit, ace, slot, check, other=other, allow_empty=allow_empty)
+    _cc1_stop_verified(unit, ace, slot, method, check, stationary)
+    hit = path()
+    if hit:
+        check()
+        if path() and stationary():
+            unit.logger.debug('CC1 communication: native waiter recovered by sensor', only_debug=True)
+            return
+        raise ValueError('CC1 completion sensor changed')
+    if baseline is None:
+        raise ValueError('CC1 completion recovery lacks motion baseline')
+    def row():
+        result = _status_read(unit, ace, check, encoder=True)
+        rows = result.get(FEED_INFO_KEY)
+        if not _valid_encoder_rows(rows):
+            raise ValueError('CC1 completion recovery invalid encoder rows')
+        return rows[slot]
+    first = row()
+    reactor.pause(reactor.monotonic() + .1)
+    second = row()
+    if not stationary() or path() or first != second or first == baseline:
+        raise ValueError('CC1 completion recovery position ambiguous')
+    m, e = second['length'], second['decoder']
+    if method == 'stop_unwind_filament':
+        e = -e
+    if not _cc1_encoder_progress_valid(distance,m,e) or e > encoder_limit:
+        raise ValueError('CC1 completion recovery travel outside envelope')
+    unit.logger.debug(f'CC1 communication: native waiter recovered motor={m}, encoder={e}', only_debug=True)
+
+
+def _cc1_coupled_retract_start(unit, ace, slot, distance, rate, guard, baseline, path, stop, mark_start):
+    """No extruder motion before an ACK. Retry only when an old counter cannot
+    belong to the requested retract and the physical reference is unchanged."""
+    from extras.AFC_ACE2 import ACETimeoutError
+    reactor = unit.afc.reactor
+    serial = ace._serial
+    for i, timeout in enumerate(_CC1_ACK_TIMEOUTS):
+        guard()
+        if i and not path():
+            return None
+        sent = reactor.monotonic()
+        mark_start()
+        try:
+            ace.send_command('unwind_filament', {'index':slot,'length':distance,
+                             'speed':rate,'mode':'normal'}, timeout=timeout)
+        except ACETimeoutError:
+            guard()
+            observed = (getattr(unit,'_hw_status_time',0) or 0) > sent and any(
+                r.get('index')==slot and r.get('slot_status')=='rollback'
+                for r in (getattr(unit,'_cached_hw_status',None) or {}).get('slots',[]))
+            stop()
+            if not path():
+                return None  # physical toolhead clearance; caller measures at rest
+            if baseline is None:
+                raise ValueError('CC1 coupled retract ACK lost without baseline')
+            def row():
+                guard()
+                r = _status_read(unit, ace, guard, encoder=True).get(FEED_INFO_KEY)
+                if not _valid_encoder_rows(r):
+                    raise ValueError('invalid coupled retract counters')
+                return r[slot]
+            a = row()
+            reactor.pause(reactor.monotonic()+.1)
+            b = row()
+            guard()
+            if (not _encoder_connection(unit,ace,serial) or not path()
+                    or not _cc1_stationary_read(unit,ace,slot,guard)
+                    or observed or a != baseline or b != baseline
+                    or not (baseline['length'] > distance+2 or baseline['decoder'] > 0
+                            or -baseline['decoder'] > distance+5)
+                    or i == len(_CC1_ACK_TIMEOUTS)-1):
+                raise ValueError('CC1 coupled retract ACK lost; motion ambiguous or retries exhausted')
+            unit.logger.debug('CC1 communication: coupled retract unchanged; retry', only_debug=True)
+        else:
+            guard()
+            return sent
+    raise ValueError('CC1 coupled retract ACK retries exhausted')
+
+
+def _cc1_assist_start(unit, ace, slot, guard, *, rollback=False, allow_empty=False):
+    """Reuse native assist semantics and ACKs; inspect live state only on a
+    timeout/refusal or a previously unconfirmed start. No new periodic reads."""
+    from extras.AFC_ACE2 import ACETimeoutError, ACESerialError
+    method = 'start_rollback_assist' if rollback else 'start_feed_assist'
+    target = 'rollback_assisting' if rollback else 'assisting'
+    active = unit._rollback_assist_active if rollback else unit._feed_assist_active
+    opposite = unit._feed_assist_active if rollback else unit._rollback_assist_active
+    def check():
+        guard()
+        if opposite or active - {slot}:
+            raise ValueError('CC1 assist ownership changed')
+    def live():
+        check()
+        status = _status_read(unit, ace, check)
+        rows = status.get('slots', [])
+        if (len(rows) != 4 or any(r.get('index') != i or r.get('status') not in ('ready','empty')
+                or r.get('slot_status') not in (('ready',target) if i == slot else ('ready',))
+                for i,r in enumerate(rows)) or (not allow_empty and rows[slot]['status'] != 'ready')):
+            raise ValueError('CC1 assist unexpected firmware or slot state')
+        if rows[slot]['slot_status'] == target:
+            marker = 'cc1_verified_rollback_assist' if rollback else INITIAL_STATUS_KEY
+            if status.get(marker) is True:
+                return True
+            raise ValueError('CC1 assist state unverified')
+        if _stationary_target(status, slot):
+            return False
+        if (all(r['slot_status']=='ready' for r in rows) and status.get(EJECT_LIVE_KEY) is True
+                and status.get('feed_assist_count')==0):
+            return None
+        raise ValueError('CC1 assist idle not verified')
+    def settled():
+        for _ in range(4):
+            state=live()
+            if state is not None:
+                return state
+            unit.afc.reactor.pause(unit.afc.reactor.monotonic()+.1)
+        raise ValueError('CC1 assist state did not settle')
+    check()
+    if slot in active:
+        return
+    unit._wait_for_ace_ready()  # native normal readiness behavior
+    for attempt, timeout in enumerate(_CC1_ACK_TIMEOUTS):
+        check()
+        try:
+            ace.send_command(method, {'index':slot}, timeout=timeout)
+        except ACETimeoutError:
+            if settled():
+                active.add(slot)
+                unit.logger.debug('CC1 communication: assist start recovered by CMD6', only_debug=True)
+                return
+            if attempt == len(_CC1_ACK_TIMEOUTS)-1:
+                raise
+            unit.logger.debug('CC1 communication: assist start retry', only_debug=True)
+        except ACESerialError as exc:
+            # Native error_2 may mean already active. Never replay a firmware rejection.
+            if re.search(r'(?:code=2\b|error_2\b|FORBIDDEN)',str(exc),re.I):
+                if settled():
+                    active.add(slot)
+                    return
+                if rollback and allow_empty:
+                    status=_status_read(unit,ace,check)
+                    if _stationary_target(status,slot) and status['slots'][slot]['status']=='empty':
+                        # An exhausted slot may legitimately refuse rollback assist;
+                        # preserve the native runout transport and its sensor checks.
+                        return
+            raise
+        else:
+            check()
+            active.add(slot)
+            return
+
+
+def _cc1_start_load_assist(unit, lane, slot, guard):
+    ace = unit._ace
+    serial = ace._serial if ace is not None else None
+    def check():
+        guard()
+        if (not _encoder_connection(unit,ace,serial) or not unit._operation_active
+                or not lane.hub_obj.state or not lane.get_toolhead_pre_sensor_state()):
+            raise ValueError('CC1 feed assist lost load context')
+    unit._assist_suppressed.discard(slot)
+    _cc1_assist_start(unit,ace,slot,check)
+
+
+def _cc1_bind_unload_assist(unit):
+    """Native prepare_unload catches failures. Latch only the owned unload's
+    failure so the existing outer lane-error handler runs before quick pull."""
+    original = unit._start_unload_assist
+    def start(self, slot):
+        self._cc1_unload_assist_failure = None
+        lane = self.lanes.get(self.afc.current)
+        if lane is None or self._get_slot(lane.name) != slot or not self._operation_active:
+            return original(slot)
+        ace = self._ace
+        serial = ace._serial if ace is not None else None
+        def check():
+            if (not _encoder_connection(self,ace,serial) or self.printer.is_shutdown()
+                    or not self._operation_active or self.afc.current != lane.name):
+                raise ValueError('CC1 rollback assist lost unload context')
+        try:
+            check()
+            if self._feed_assist_active or self._rollback_assist_active:
+                _cc1_stop_unload_assist(self,ace,slot,check,allow_empty=_cc1_runout_unload(self,lane))
+            _cc1_assist_start(self,ace,slot,check,rollback=True,
+                              allow_empty=_cc1_runout_unload(self,lane))
+        except Exception as exc:
+            self._cc1_unload_assist_failure = (lane,exc)
+            if _encoder_connection(self,ace,serial):
+                try:
+                    _cc1_stop_unload_assist(self,ace,slot,check,allow_empty=_cc1_runout_unload(self,lane))
+                except Exception:
+                    # Preserve possible ownership for native finish_unload cleanup.
+                    self._rollback_assist_active.add(slot)
+            # Native's prepare_unload handler otherwise merely logs and continues.
+            self.logger.debug('CC1 rollback assist not confirmed: '+str(exc), only_debug=True)
+    unit._start_unload_assist = MethodType(start,unit)
+
+
+# dev6b: only the normal heated unload boundary after native tip forming.
+def _cc1_stop_unload_assist(unit, ace, slot, guard, *, allow_empty=False):
+    """Stop only the outgoing slot; no transport until two fresh idle replies."""
+    from extras.AFC_ACE2 import ACETimeoutError
+    reactor = unit.afc.reactor
+    def check():
+        guard()
+        if (not unit._operation_active or type(slot) is not int or not 0 <= slot < 4
+                or (unit._feed_assist_active | unit._rollback_assist_active) - {slot}):
+            raise ValueError('CC1 assist STOP operation or ownership changed')
+
+    def read():
+        result = _cc1_comm_read(unit, ace, check, 'get_status', exhausted_as_value=True)
+        check()
+        slots = result.get('slots') if isinstance(result, dict) else None
+        if (not isinstance(slots, list) or len(slots) != 4
+                or any(not isinstance(s, dict) or type(s.get('index')) is not int
+                       or s['index'] != i or s.get('status') not in ('ready', 'empty')
+                       or (i != slot and s.get('slot_status') != 'ready')
+                       for i, s in enumerate(slots))
+                or (not allow_empty and slots[slot].get('status') != 'ready')
+                or result.get('status') != 'ready'
+                or type(result.get('feed_assist_count')) is not int
+                or result['feed_assist_count'] < 0):
+            raise ValueError('CC1 assist STOP unexpected CMD6 state')
+        target = slots[slot].get('slot_status')
+        if target == 'rollback_assisting':
+            # Preserve ownership for native failure cleanup even if the
+            # original start ACK was lost and native tracking was absent.
+            unit._rollback_assist_active.add(slot)
+            return 'active'
+        if target == 'assisting':
+            unit._feed_assist_active.add(slot)
+            return 'active'
+        if target != 'ready':
+            raise ValueError('CC1 assist STOP unexpected target motion/error')
+        if (result['feed_assist_count'] == 0
+                and result.get('cc1_explicit_eject_status') is True
+                and result.get('cc1_verified_eject_live_status') is True
+                and result.get('cc1_explicit_initial_status') is True
+                and result.get('cc1_initial_idle') is True):
+            return 'idle'
+        diag = result.get('cc1_initial_validation')
+        if isinstance(diag, str) and diag.startswith('CMD6 busy or assist not confirmed stopped; CMD6='):
+            return 'transition'
+        raise ValueError('CC1 assist STOP unverified CMD6 state')
+
+    def settled():
+        consecutive = 0
+        for i in range(4):
+            if i:
+                reactor.pause(reactor.monotonic() + .1)
+            status = read()
+            if status == 'active':
+                return False
+            consecutive = consecutive + 1 if status == 'idle' else 0
+            if consecutive == 2:
+                check()
+                return True
+        raise ValueError('CC1 assist STOP idle not confirmed')
+
+    def complete():
+        check()
+        # Never clear bookkeeping on an ACK alone, or a cached status.
+        unit._rollback_assist_active.discard(slot)
+        unit._feed_assist_active.discard(slot)
+
+    if settled():
+        complete()
+        return
+    for attempt, timeout in enumerate(_CC1_ACK_TIMEOUTS):
+        check()
+        try:
+            ace.stop_feed_assist_sync(slot, timeout=timeout)
+        except ACETimeoutError:
+            check()
+            unit.logger.debug(f'CC1 assist STOP slot {slot}: ACK timeout {timeout:g}s; verifying CMD6', only_debug=True)
+        check()
+        if settled():
+            complete()
+            if attempt:
+                unit.logger.debug(f'CC1 assist STOP slot {slot}: confirmed idle after {attempt+1} attempts', only_debug=True)
+            return
+        if attempt + 1 < len(_CC1_ACK_TIMEOUTS):
+            unit.logger.debug(f'CC1 assist STOP slot {slot}: still active; next timeout {_CC1_ACK_TIMEOUTS[attempt+1]:g}s', only_debug=True)
+    raise ValueError('ACE2 assist stop not confirmed after four attempts')
+
+
+# dev6c: a changed toolhead switch after a confirmed free Bowden feed is
+# neither a new move nor a proof of arrival. Qualify it while stationary.
+def _cc1_settle_bowden_sensor(unit, ace, slot, guard, sensor, reached, current,
+                              first, second, previous, distance, encoder_limit):
+    """Normal feed only; two live idle reads and a bounded local dwell."""
+    reactor = unit.afc.reactor
+    now = reactor.monotonic
+
+    def check():
+        guard()
+        if (not unit._operation_active or unit._last_move_error is not None
+                or type(slot) is not int or not 0 <= slot < 4):
+            raise ValueError('CC1 Bowden sensor settling operation changed')
+
+    def read_sensor():
+        check()
+        value = sensor()
+        if type(value) not in (bool, int) or value not in (0, 1):
+            raise ValueError('CC1 Bowden sensor settling unknown switch state')
+        return bool(value)
+
+    def verified_idle():
+        check()
+        # Only on the exceptional mismatch path. Existing read-only timeout
+        # recovery applies, not another motor command or an async poll loop.
+        status = _status_read(unit, ace, check)
+        check()
+        slots = status.get('slots') if isinstance(status, dict) else None
+        if (not isinstance(slots, list) or len(slots) != 4
+                or any(not isinstance(s, dict) or type(s.get('index')) is not int
+                       or s['index'] != i or s.get('status') not in ('ready', 'empty')
+                       or s.get('slot_status') != 'ready' for i, s in enumerate(slots))
+                or slots[slot]['status'] != 'ready' or status.get('status') != 'ready'
+                or type(status.get('feed_assist_count')) is not int
+                or status['feed_assist_count'] != 0
+                or status.get(EJECT_STATUS_KEY) is not True
+                or status.get('cc1_verified_eject_live_status') is not True):
+            raise ValueError('CC1 Bowden sensor settling idle not confirmed')
+
+    check()
+    if (type(reached) not in (bool, int) or reached not in (0, 1)
+            or type(current) not in (bool, int) or current not in (0, 1)
+            or bool(reached) == bool(current)):
+        raise ValueError('CC1 Bowden sensor settling invalid transition')
+    # Do not accept reported motor overtravel or a malformed row. The
+    # settled physical endpoint does not require a fresh numeric distance.
+    for r in (first, second):
+        if r is not None and (not isinstance(r,dict)
+                or any(type(r.get(k)) is not int for k in ('steps','length','decoder'))
+                or not 0 <= r['length'] <= distance+10):
+            raise ValueError('CC1 Bowden sensor settling invalid travel')
+    verified_idle()
+    last = read_sensor()
+    start = stable_since = now()
+    deadline = start + 1.5
+    # Local Klipper switch only. No added serial traffic during the dwell.
+    while True:
+        t = now()
+        value = read_sensor()
+        if value != last:
+            last, stable_since = value, t
+        if t - stable_since >= .5 and t <= deadline:
+            break
+        if t >= deadline:
+            raise ValueError('CC1 Bowden sensor did not stabilize')
+        reactor.pause(min(deadline, t + .05))
+    verified_idle()
+    if read_sensor() != last:
+        raise ValueError('CC1 Bowden sensor changed after settling')
+    if not last and (first is None or first != second or previous is None
+            or first == previous or not _cc1_encoder_progress_valid(
+                distance, first['length'], first['decoder'])
+            or first['decoder'] > encoder_limit):
+        raise ValueError('CC1 Bowden sensor clear without confirmed encoder travel')
+    unit.logger.info(f'CC1 Bowden sensor settled: slot {slot}, '
+                     f'initial={bool(reached)}, observed={bool(current)}, final={last}, '
+                     f"motor={first.get('length') if first else None}, encoder={first.get('decoder') if first else None}")
+    return last
+
+
+def _status_read(unit, ace, guard, *, encoder=False,on_timeout=None):
+    """Stationary reads: bounded 2/3/4/5-second reply recovery."""
+    return _cc1_comm_read(unit, ace, guard,
+                          'get_feed_info' if encoder else 'get_status',on_timeout=on_timeout)
 
 
 def _native_infinite_rollover(unit, lane):
@@ -1156,6 +1863,210 @@ def _native_infinite_rollover(unit, lane):
             and replacement.extruder_obj is lane.extruder_obj)
 
 
+def _cc1_runout_paused(afc):
+    pr = afc.error.pause_resume
+    return ((getattr(pr, 'pause_command_sent', False) is True
+             and getattr(pr, 'sd_paused', False) is True)
+            or afc.function.is_paused())
+
+
+def _cc1_runout_unload(unit, lane):
+    """Native rollover OR the exact scoped native no-replacement runout.
+
+    Never infer permission from a false tool_loaded flag or an empty slot.
+    After successful transport, permit the native paused-runout eject only.
+    """
+    if _native_infinite_rollover(unit, lane):
+        return True
+    c = getattr(unit, '_cc1_runout_context', None)
+    if not c or c['kind'] != 'pause' or c['lane'] is not lane:
+        return False
+    afc = unit.afc
+    if (afc.error_state or afc.in_toolchange or afc.next_lane_load is not None
+            or not afc.position_saved or not _cc1_runout_paused(afc)
+            or lane.runout_lane is not None or unit.lanes.get(lane.name) is not lane
+            or not _encoder_connection(unit, c['ace'], c['serial'])
+            or unit.printer.is_shutdown() or afc.get_bypass_state()):
+        return False
+    owner = lane.extruder_obj.lane_loaded
+    if afc.current == owner == lane.name and not c['transport_done']:
+        return True
+    from extras.AFC_lane import AFCLaneState
+    return (c['transport_done'] and afc.current is None and owner is None
+            and not lane.tool_loaded and lane.status == AFCLaneState.EJECTING)
+
+
+def bind_runout_policy(unit):
+    """Scope native runout calls; keep native change, mapping and resume.
+
+    Only omit the native automatic full eject after proven unload of the
+    exact outgoing lane. No movement or serial query is added. A completion
+    event emits one non-blocking informational prompt for that print.
+    """
+    from extras.AFC_lane import AFCLaneState
+    afc, printer = unit.afc, unit.printer
+    original_eject = afc.LANE_UNLOAD
+    original_temp = afc._check_extruder_temp
+    def verify(method, digest):
+        if hashlib.sha256(textwrap.dedent(inspect.getsource(method)).strip().encode()).hexdigest() != digest:
+            raise ValueError('CC1 runout policy requires pinned native AFC source')
+    verify(original_eject, 'f8fafc26bfcbcc2757a004c9fceef6c1995b03288c2932f66f64b8d67612c9bb')
+    verify(original_temp, '97724b40dacae3d257ac063b1d7ca347f911b831bb74a8ac265ac07d0a33dba3')
+    for lane in unit.lanes.values():
+        verify(lane._perform_infinite_runout, '86b0cd853890516ca7f348f79e46e8e4cc7ebff37cb9fc700036217c4cef6401')
+        verify(lane._perform_pause_runout, '089481de9a4ac899b897a21baaef405314dc9cfebf48d995224f1e5fd353a040')
+    unit._cc1_runout_context = None
+    deferred = unit._cc1_deferred_eject = set()
+    stats = printer.lookup_object('print_stats')
+
+    def begin(lane, kind, original, gcmd):
+        # Only the supported one-tool, one-ACE physical-hub configuration.
+        # All other native runout policy remains authoritative.
+        active = unit._cc1_runout_context
+        if active is not None and active['lane'] is lane:
+            # Native slot callbacks can re-enter while SD is settling.
+            # The first scoped runout already owns this lane.
+            return None
+        if (active is not None or afc.error_state or afc.in_toolchange
+                or afc.next_lane_load is not None or afc.current != lane.name
+                or lane.extruder_obj.lane_loaded != lane.name
+                or not afc.function.is_printing() or afc.get_bypass_state()
+                or printer.is_shutdown() or unit._operation_active
+                or len(afc.tools) != 1 or len(afc.units) != 1
+                or set(unit.lanes) != set(afc.lanes)
+                or unit.lanes.get(lane.name) is not lane
+                or lane.custom_unload_cmd or not lane.hub_obj or not lane.hub_obj.switch_pin
+                or lane.hub_obj.is_virtual_pin() or lane.extruder_obj.is_standalone()):
+            return original(gcmd=gcmd)
+        replacement = afc.lanes.get(lane.runout_lane)
+        if kind == 'infinite':
+            if (replacement is None or replacement is lane
+                    or unit.lanes.get(replacement.name) is not replacement
+                    or replacement.extruder_obj is not lane.extruder_obj
+                    or replacement.hub_obj is not lane.hub_obj):
+                return original(gcmd=gcmd)
+        elif (lane.runout_lane is not None or not unit.unload_on_runout
+                or (lane.prep_state and lane.tool_loaded and not lane.auto_switch_triggered)):
+            # Preserve the pre-existing toolhead-only break/jam policy when
+            # the upstream slot is still present. No new runout detection.
+            return original(gcmd=gcmd)
+        ace = unit._ace
+        serial = ace._serial if ace is not None else None
+        if not _encoder_connection(unit, ace, serial):
+            return original(gcmd=gcmd)
+        heater = lane.extruder_obj.get_heater()
+        c = dict(kind=kind, lane=lane, replacement=replacement, ace=ace,
+                 serial=serial, heater=heater, temperature=heater.target_temp,
+                 transport_done=False, parked=False, skipped=False)
+        unit._cc1_runout_context = c
+        try:
+            return original(gcmd=gcmd)
+        finally:
+            unit._cc1_runout_context = None
+
+    def wrap_runout(lane, kind, original):
+        @wraps(original)
+        def run(gcmd):
+            return begin(lane, kind, original, gcmd)
+        return run
+
+    for lane in unit.lanes.values():
+        lane._perform_infinite_runout = wrap_runout(lane, 'infinite', lane._perform_infinite_runout)
+        lane._perform_pause_runout = wrap_runout(lane, 'pause', lane._perform_pause_runout)
+
+    @wraps(original_temp)
+    def temperature(cur_lane, no_wait=False):
+        c = unit._cc1_runout_context
+        if (c is None or c['lane'] is not cur_lane or not _cc1_runout_unload(unit, cur_lane)
+                or c['transport_done']):
+            return original_temp(cur_lane, no_wait=no_wait)
+        heater = cur_lane.extruder_obj.get_heater()
+        target = c['temperature']
+        if (heater is not c['heater'] or not math.isfinite(target) or target <= 0
+                or target < heater.min_extrude_temp):
+            return original_temp(cur_lane, no_wait=no_wait)
+        # The print target is already an accepted heater target. The removed
+        # spool's material metadata may have been cleared by native AFC.
+        # Reuse the existing heater wait, never assume cold extrusion is safe.
+        afc.heater = heater
+        if heater.target_temp != target:
+            printer.lookup_object('heaters').set_temperature(heater, target)
+        if heater.can_extrude:
+            return False
+        if not no_wait:
+            afc._wait_for_temp_within_tolerance(heater, target, afc.temp_wait_tolerance*2)
+            if not heater.can_extrude:
+                raise ValueError('CC1 runout: hotend cannot extrude at saved print target')
+        return True
+
+    @wraps(original_eject)
+    def eject(cur_lane, gcmd):
+        c = unit._cc1_runout_context
+        if c is None or c['lane'] is not cur_lane:
+            return original_eject(cur_lane, gcmd=gcmd)
+        # Both native runout routines invoke LANE_UNLOAD only after successful
+        # TOOL_UNLOAD. Do not start a new movement on an uncertain path or a
+        # replacement connection, even in the no-replacement pause branch.
+        if (c['skipped'] or not c['transport_done'] or afc.error_state
+                or not afc.position_saved or not _cc1_runout_paused(afc)
+                or not _encoder_connection(unit, c['ace'], c['serial'])
+                or printer.is_shutdown() or afc.get_bypass_state()
+                or afc.current is not None or cur_lane.extruder_obj.lane_loaded is not None
+                or cur_lane.tool_loaded or unit._operation_active
+                or unit._feed_assist_active or unit._rollback_assist_active
+                or any(type(v) not in (bool, int) or v != 0 for v in
+                       (cur_lane.hub_obj.state, cur_lane.get_toolhead_pre_sensor_state()))
+                or any(l.tool_loaded or l.extruder_obj.lane_loaded is not None
+                       for l in unit.lanes.values())):
+            raise ValueError('CC1 runout: eject boundary requires confirmed unload and free path')
+        if c['kind'] == 'pause':
+            if afc.in_toolchange or afc.next_lane_load is not None or cur_lane.runout_lane is not None:
+                raise ValueError('CC1 paused runout eject context changed')
+            return original_eject(cur_lane, gcmd=gcmd)
+        replacement = c['replacement']
+        if (not afc.in_toolchange or afc.next_lane_load != replacement.name
+                or cur_lane.runout_lane != replacement.name
+                or replacement.status != AFCLaneState.INFINITE_RUNOUT):
+            raise ValueError('CC1 rollover: replacement context changed')
+        c['skipped'] = True
+        deferred.add(cur_lane.name)
+        unit._hub_load_suppressed.add(cur_lane.name)
+        unit.logger.info(f'CC1 infinite spool {cur_lane.name}: full eject deferred; '
+                         f'path clear, park verified={c["parked"]}; continue replacement load')
+        # Keep the actual loaded_to_hub state and native tool unload updates.
+        # No eject LED, motor, wait, spool clearing or prompt here.
+        return None
+
+    afc._check_extruder_temp = temperature
+    afc.LANE_UNLOAD = eject
+
+    def discard(*args):
+        deferred.clear()
+
+    def completed(*args):
+        if stats.get_status(afc.reactor.monotonic())['state'] != 'complete':
+            return
+        names = sorted(deferred)
+        deferred.clear()
+        if not names or printer.is_shutdown():
+            return
+        # No G-code command, transport, wait or acknowledgement gate. Event
+        # occurs after the virtual SD file and PRINT_END have completed.
+        unit.logger.info('CC1 print complete: deferred filament removal: '+', '.join(names))
+        gcode = afc.gcode
+        gcode.respond_raw('// action:prompt_begin ACE 2 Pro - Filamentwechsel erforderlich')
+        gcode.respond_raw('// action:prompt_text Druck erfolgreich abgeschlossen.')
+        for name in names:
+            safe = name.replace('|', ' ').replace('\n', ' ').replace('\r', ' ')
+            gcode.respond_raw(f'// action:prompt_text {safe}: Spulenwechsel erforderlich. Filamentrest prüfen und entladen.')
+        gcode.respond_raw('// action:prompt_footer_button OK|RESPOND TYPE=command MSG=action:prompt_end|primary')
+        gcode.respond_raw('// action:prompt_show')
+
+    printer.register_event_handler('print_stats:complete_printing', completed)
+    for event in ('print_stats:cancelled_printing', 'print_stats:error_printing', 'print_stats:reset'):
+        printer.register_event_handler(event, discard)
+
+
 def _retract_slot_state(status, slot, *, allow_empty=False):
     """Validate actual received status; a missing reply is not a motor error."""
     slots = status.get('slots') if isinstance(status, dict) else None
@@ -1167,6 +2078,877 @@ def _retract_slot_state(status, slot, *, allow_empty=False):
                    for i, r in enumerate(slots))):
         raise ValueError('unexpected ACE2 slot status')
     return slots[slot]['slot_status']
+
+
+# Recovery is only entered after a verified stationary movement. All budgets
+# count commanded motor travel, including reverse relief (not measured travel).
+# dev6d: stationary manual park recovery. No change to motion tolerances.
+class _CC1RecoveryMeasurementError(ValueError):
+    def __init__(self, sample, expected=None):
+        d, m, e = sample
+        finite = all(math.isfinite(x) for x in sample)
+        self.manual_park = (finite and d > 0 and 0 < m < d-10 and e >= 0
+                            and (expected is None or d == expected))
+        if not finite:
+            message = 'non-finite recovery measurement'
+        elif d <= 0 or (expected is not None and d != expected):
+            message = 'invalid recovery request'
+        elif m <= 0:
+            message = 'no confirmed motor travel'
+        elif m > d+10:
+            message = 'motor overtravel'
+        elif abs(m-d) > 10:
+            message = 'incomplete motor travel'
+        else:
+            message = 'invalid encoder travel'
+        if finite:
+            deviation = f'; motor/encoder deviation {100*abs(m-e)/m:.1f}%' if m > 0 else ''
+            message += f' ({m:g}/{d:g} mm motor, {e:g} mm encoder{deviation})'
+        super().__init__(message + '. Check filament path.')
+
+
+class _CC1ManualParkError(ValueError):
+    manual_park = True
+
+
+class _CC1ManualHandoffError(_CC1ManualParkError):
+    """Exhausted coupled retract, with confirmed STOP and known occupied path."""
+
+
+def _cc1_saved_position(afc):
+    return (tuple(afc.last_toolhead_position), tuple(afc.last_gcode_position),
+            tuple(afc.base_position), tuple(afc.homing_position), afc.speed,
+            afc.speed_factor, afc.absolute_coord, afc.absolute_extrude,
+            afc.extrude_factor)
+
+
+def bind_manual_park_recovery(unit, raw_config):
+    """Only a failed normal single-ACE2 CHANGE_TOOL can arm continuation.
+
+    Return from the original gcode before accepting a new confirmation. Keep
+    the native saved position, never re-run unload or cutter, and only resume
+    the original virtual-SD job after native TOOL_LOAD has succeeded.
+    """
+    import uuid
+    from extras.AFC_lane import AFCLaneState
+    afc, printer = unit.afc, unit.printer
+    gcode = afc.gcode
+    sd = printer.lookup_object('virtual_sdcard', None)
+    pr = printer.lookup_object('pause_resume')
+    stats = printer.lookup_object('print_stats')
+    original = afc.CHANGE_TOOL
+    # The continuation relies on native error/position and unload/load semantics.
+    # Refuse an unverified native revision at activation (fail closed).
+    expected = ((original, '34b19b88cf1491c1934543c6f6254053d295382cd933cd82998d22f8a6e3b542'),
+                (afc.TOOL_LOAD, '7ac6d90d1cf2ee05e6ba7762b1672cf575e24a747308de7e012984d0f8df693a'),
+                (afc.TOOL_UNLOAD, 'ac02deb1bebde771b878814ce674e5b4a7152da3d6bfc3ea3264c3f34e8d3585'),
+                (afc.error.cmd_AFC_RESUME, '731a691ba5a7b349eda3c6be81138edc10974e7393b54a48f5b53b11a663758a'))
+    for native, digest in expected:
+        if hashlib.sha256(textwrap.dedent(inspect.getsource(native)).strip().encode()).hexdigest() != digest:
+            raise ValueError('CC1 manual park continuation requires pinned native AFC source')
+    resume_macro = raw_config.get('gcode_macro resume', {}).get('gcode', '')
+    cosmos_resume = ('M109 S{extruder_target_temp}' in resume_macro
+                     and "printer['gcode_macro _global_var'].target_extruder" in resume_macro
+                     and 'RESUME_BASE' in resume_macro)
+    scope = pending = None
+    guarded_handlers = {}
+    manual_states = ('standby', 'complete', 'cancelled', 'error')
+
+    def state():
+        return stats.get_status(afc.reactor.monotonic())
+
+    def manual_idle():
+        return (state()['state'] in manual_states
+                and ((sd is None and not pr.sd_paused)
+                     or (sd is not None and sd.current_file is None and not sd.is_active())))
+
+    def same_job(c, *, settled=True):
+        if not c['printing']:
+            return manual_idle()
+        st = state()
+        return (sd is not None and sd.current_file is c['file']
+                and not c['file'].closed and st.get('filename') == c['filename']
+                and st['state'] in ('printing','paused')
+                and (not settled or (not sd.is_active() and st['state'] == 'paused'
+                     and sd.file_position == c['next_pos'] and pr.sd_paused
+                     and afc.function.is_paused())))
+
+    def position_ok(c):
+        return (afc.position_saved and afc.in_toolchange
+                and _cc1_saved_position(afc) == c['position'])
+
+    def known(v, value):
+        return type(v) in (bool, int) and v == value
+
+    def geometry(c):
+        old, new = c['old'], c['new']
+        return (len(afc.tools) == len(afc.units) == 1 and len(unit.lanes) == 4
+                and unit.type == 'ACE2' and set(unit.lanes) == set(afc.lanes)
+                and all(afc.lanes[n] is l for n,l in unit.lanes.items())
+                and {unit._get_slot(n) for n in unit.lanes} == set(range(4))
+                and old is not new and old.unit_obj is new.unit_obj is unit
+                and afc.lanes.get(old.name) is old and afc.lanes.get(new.name) is new
+                and all(l.extruder_obj is old.extruder_obj and l.hub_obj is old.hub_obj
+                        for l in unit.lanes.values())
+                and old.hub_obj is not None and old.hub_obj.switch_pin
+                and not old.hub_obj.is_virtual_pin()
+                and old.extruder_obj.tool_start not in (None, '', 'buffer', 'virtual')
+                and not old.extruder_obj.tool_end
+                and old.extruder_obj.tool_sensor_after_extruder == 0
+                and not old.custom_unload_cmd and not new.custom_load_cmd
+                and new.current_map == c['map']
+                and old.hub_obj.hub_clear_move_dis == c['park']
+                and all(l._afc_prep_done for l in (old,new)))
+
+    def alive(c):
+        return (_encoder_connection(unit, c['ace'], c['serial'])
+                and not printer.is_shutdown() and afc.prep_done
+                and not afc.get_bypass_state() and geometry(c))
+
+    def guard(c, *, owned=False, parked=False):
+        old, new = c['old'], c['new']
+        if (pending is not c or not alive(c) or not same_job(c)
+                or not position_ok(c) or afc.next_lane_load is not None
+                or unit._operation_active != owned
+                or unit._feed_assist_active or unit._rollback_assist_active
+                or not afc.function.is_homed(for_move=True)):
+            raise ValueError('recovery context, job, connection or motion state changed')
+        if not c['printing'] and afc.function.is_paused():
+            raise ValueError('manual pause not cleared')
+        if (not old.prep_state or not new.prep_state or not new.load_state
+                or new.status == AFCLaneState.INFINITE_RUNOUT):
+            raise ValueError('outgoing/target filament not ready')
+        if any(not known(l.get_toolhead_pre_sensor_state(), 0)
+               or not known(l.hub_obj.state, 0) for l in unit.lanes.values()):
+            raise ValueError('hub and toolhead must both be clear')
+        if c.get('kind') == 'load' and not parked:
+            if (not afc.error_state or afc.current_state != 'Error'
+                    or afc.current is not None or old.extruder_obj.lane_loaded is not None
+                    or afc.current_loading not in (None,new.name) or not old.loaded_to_hub
+                    or new.status != AFCLaneState.ERROR
+                    or any(l.tool_loaded for l in unit.lanes.values())):
+                raise ValueError('failed load ownership changed')
+        elif parked:
+            if (afc.current is not None or old.extruder_obj.lane_loaded is not None
+                    or afc.current_loading is not None or not old.loaded_to_hub
+                    or any(l.tool_loaded for l in unit.lanes.values())):
+                raise ValueError('parked ownership changed')
+        elif (not afc.error_state or afc.current_state != 'Error'
+              or afc.current != old.name or old.extruder_obj.lane_loaded != old.name
+              or afc.current_loading not in (None, old.name)
+              or not old.tool_loaded or old.status != AFCLaneState.ERROR
+              or any(l is not old and l.tool_loaded for l in unit.lanes.values())):
+            raise ValueError('failed lane ownership changed')
+
+    def stationary(c, *, parked=False):
+        ace = c['ace']
+        oldslot, newslot = (unit._get_slot(c[k].name) for k in ('old','new'))
+        for i in range(2):
+            guard(c, owned=True, parked=parked)
+            status = _status_read(unit,ace,lambda: guard(c,owned=True,parked=parked))
+            guard(c, owned=True, parked=parked)
+            rows = status.get('slots', [])
+            if (len(rows) != 4 or status.get('status') != 'ready'
+                    or status.get(EJECT_STATUS_KEY) is not True
+                    or status.get(EJECT_LIVE_KEY) is not True
+                    or type(status.get('feed_assist_count')) is not int
+                    or status['feed_assist_count'] != 0
+                    or any(r.get('index') != j or r.get('status') not in ('ready','empty')
+                           or r.get('slot_status') != 'ready' for j,r in enumerate(rows))
+                    or any(rows[j]['status'] != 'ready' for j in (oldslot,newslot))):
+                raise ValueError('ACE idle and both inserted filaments not confirmed')
+            mask = _eject_sensor_read(unit,ace,lambda: guard(c,owned=True,parked=parked)).get(SENSOR_MASK_KEY)
+            guard(c, owned=True, parked=parked)
+            if (type(mask) is not int or not 0 <= mask < 1<<17
+                    or any(bool(mask & (1<<(4*j))) != (r['status']=='ready')
+                           for j,r in enumerate(rows))):
+                raise ValueError('ACE insert sensor state not confirmed')
+            if i == 0:
+                afc.reactor.pause(afc.reactor.monotonic()+.2)
+
+    def popup(c, detail=None):
+        emit = gcode.respond_raw
+        emit('// action:prompt_end')
+        emit('// action:prompt_begin ACE 2 Pro - Transportfehler')
+        emit(f"// action:prompt_text {c['old'].name} -> {c['new'].name}: {c['message']}")
+        emit('// action:prompt_text Filamentweg prüfen und wieder gängig machen. Auch auf Filamentreste achten. Keine Gewalt anwenden.')
+        if c.get('handoff_occupied'):
+            emit('// action:prompt_text Toolhead nach Rueckzug noch belegt. Filamentbruch oder Blockade pruefen; Reste im Bowden und Toolhead entfernen. Heisses Filament nur bei geeigneter Temperatur bewegen.')
+        lane = c['new'] if c.get('kind') == 'load' else c['old']
+        if c.get('kind') == 'load':
+            emit('// action:prompt_text Alte Lane bereits geparkt. Nur die Ziel-Lane korrigieren. Kein erneutes Schneiden oder Entladen der alten Lane.')
+        emit(f"// action:prompt_text {lane.name} manuell {c['park']:g} mm ACE-seitig vor den Hub-Sensor in Parkposition bringen. Hub, Toolhead und der gemeinsame Filamentweg müssen vollständig frei sein.")
+        if detail:
+            emit('// action:prompt_text ' + str(detail).replace('\n',' ').replace('|',' ')[:300])
+        emit('// action:prompt_text OK nur bei persönlich gepruefter Parkposition. Danach wird automatisch geladen' + (' und der Druck fortgesetzt.' if c['printing'] else '.'))
+        emit(f"// action:prompt_footer_button Später|CC_ACE_PARK_CONTINUE ID={c['id']} ACTION=LATER|secondary")
+        emit(f"// action:prompt_footer_button OK|CC_ACE_PARK_CONTINUE ID={c['id']} ACTION=OK|primary")
+        emit('// action:prompt_show')
+
+    def pending_live():
+        nonlocal pending
+        if pending is None:
+            return False
+        c = pending
+        if c['printing']:
+            # Never release the normal RESUME guard merely because the saved
+            # AFC position or pause flag was cleared by another command.
+            if sd.current_file is c['file'] and not c['file'].closed:
+                return True
+        elif manual_idle() and (afc.position_saved or afc.error_state):
+            return True
+        pending = None
+        return False
+
+    def install_resume_guard():
+        # PREP has already installed these native handlers when a failure
+        # happens. Wrap the actual handlers (already parse extended params).
+        for name in ('RESUME','AFC_RESUME'):
+            handler = gcode.ready_gcode_handlers.get(name)
+            if handler is None:
+                raise ValueError('native resume handler unavailable')
+            if guarded_handlers.get(name) is handler:
+                continue
+            def wrapped(gcmd, native=handler):
+                if pending_live():
+                    raise gcmd.error('ACE transport recovery pending; confirm recovery or cancel print')
+                return native(gcmd)
+            guarded_handlers[name] = wrapped
+            gcode.ready_gcode_handlers[name] = wrapped
+
+    def mark(lane, exc, ace, serial):
+        c = scope
+        if (c is None or not getattr(exc, 'manual_park', False)
+                or c['old'] is not lane or c['ace'] is not ace or c['serial'] is not serial
+                or not alive(c) or not unit._operation_active
+                or afc.next_lane_load != c['new'].name or not afc.in_toolchange
+                or not afc.position_saved
+                or not any(known(lane.hub_obj.state,v) for v in (0,1))
+                or unit._feed_assist_active or unit._rollback_assist_active):
+            return
+        # Only the dedicated, verified coupled-handoff failure can arm a
+        # popup while the toolhead is occupied. Confirmation still requires
+        # both physical switches to be clear (guard/stationary unchanged).
+        t = lane.get_toolhead_pre_sensor_state()
+        handoff = isinstance(exc, _CC1ManualHandoffError)
+        if not (known(t,0) or (handoff and known(t,1))):
+            return
+        c['handoff_occupied'] = handoff
+        # Measurement exception is emitted only after the existing verified
+        # stationary path, not on a missing ACK, invalid signs or unknown STOP.
+        c['position'] = _cc1_saved_position(afc)
+        c['message'] = str(exc)
+        c['armed'] = True
+
+    def load_context(lane):
+        c = scope if scope is not None else pending
+        if (c is None or c['new'] is not lane or not alive(c)
+                or (scope is None and c['phase'] != 'loading')
+                or not same_job(c,settled=False) or not unit._operation_active
+                or afc.next_lane_load != lane.name or not afc.in_toolchange
+                or not afc.position_saved or afc.current is not None
+                or lane.extruder_obj.lane_loaded is not None
+                or afc.current_loading != lane.name or not c['old'].loaded_to_hub
+                or any(l.tool_loaded for l in unit.lanes.values())
+                or unit._feed_assist_active or unit._rollback_assist_active):
+            return None
+        return c
+
+    def normal_load(lane):
+        return load_context(lane) is not None
+
+    def mark_load(lane,phase,message):
+        c=load_context(lane)
+        if (c is None or phase not in ('hub','bowden')
+                or unit._last_move_error is not None
+                or not known(lane.get_toolhead_pre_sensor_state(),0)
+                or not known(lane.hub_obj.state,1 if phase=='bowden' else 0)):
+            return
+        if scope is None and not position_ok(c):
+            return
+        c['position']=_cc1_saved_position(afc)
+        c['message']=(phase+': '+str(message)).replace('\n',' ').replace('|',' ')[:300]
+        c['kind']='load'
+        c['handoff_occupied']=False
+        c['armed']=True
+
+    def change(cur_lane, purge_length=None, restore_pos=True, new_extruder_temp=None, *, gcmd):
+        nonlocal scope, pending
+        new = cur_lane
+        if pending_live():
+            raise gcmd.error('ACE transport recovery pending; use CC_ACE_PARK_RECOVERY or cancel/reset')
+        if scope is not None:
+            return original(new, purge_length, restore_pos, new_extruder_temp, gcmd=gcmd)
+        old = afc.lanes.get(afc.current)
+        st = state()
+        printing = (sd is not None and sd.current_file is not None and sd.is_active()
+                    and sd.cmd_from_sd and st['state']=='printing')
+        manual = manual_idle() and not afc.function.is_paused() and not afc.error_state
+        initial_manual_temp = afc.toolhead.get_extruder().get_heater().target_temp if manual else None
+        c = None
+        if (old is not None and new is not None and old is not new and (printing or manual)
+                and not afc.function.is_paused() and not afc.error_state
+                and not afc.position_saved and not afc.in_toolchange and not unit._operation_active
+                and (not printing or (cosmos_resume and afc.error.AFC_RENAME_RESUME_NAME in gcode.ready_gcode_handlers))
+                and old.hub_obj is not None
+                and new.status != AFCLaneState.INFINITE_RUNOUT and restore_pos is True
+                and not _native_infinite_rollover(unit,old)):
+            ace = unit._ace
+            if ace is not None and ace._serial is not None:
+                heater = afc.toolhead.get_extruder().get_heater()
+                c = dict(old=old,new=new,ace=ace,serial=ace._serial,printing=printing,
+                         file=sd.current_file if printing else None,filename=st.get('filename'),
+                         next_pos=sd.get_file_position() if printing else None,
+                         purge=purge_length,new_temp=new_extruder_temp,initial_temp=heater.target_temp,
+                         park=old.hub_obj.hub_clear_move_dis,map=new.current_map,
+                         id=uuid.uuid4().hex.upper(),armed=False,phase='waiting',kind='park')
+                if not alive(c):
+                    c = None
+        scope = c
+        try:
+            return original(new, purge_length, restore_pos, new_extruder_temp, gcmd=gcmd)
+        finally:
+            scope = None
+            # Native CHANGE_TOOL has returned and cleared next_lane_load.
+            # A false pause outside a job must not lock the existing park UI.
+            if (manual and manual_idle() and afc.error_state and not unit._operation_active
+                    and not printer.is_shutdown() and not pr.sd_paused and afc.function.is_paused()):
+                try:
+                    afc.run_script('CLEAR_PAUSE', gcmd=gcmd)
+                    afc.run_script(f'SET_IDLE_TIMEOUT TIMEOUT={afc.error.idle_timeout_val:g}', gcmd=gcmd)
+                    if afc.restore_extruder_temp_on_load_or_unload:
+                        afc.run_script(f'M104 S{initial_manual_temp:g}', gcmd=gcmd)
+                except Exception as pause_exc:
+                    unit.logger.warning('CC1 manual pause cleanup failed: '+str(pause_exc))
+            if (c is not None and c['armed'] and alive(c) and same_job(c,settled=False)
+                    and position_ok(c) and afc.error_state and not unit._operation_active
+                    and afc.next_lane_load is None and (not printing or afc.function.is_paused())):
+                pending = c
+                install_resume_guard()
+                popup(c)
+
+    def load_temperature(c):
+        # Preserve the interrupted print's target, not the pause standby temp.
+        # For a manual change with no explicit temperature use native policy.
+        if c['new_temp'] is not None:
+            value = c['new_temp']
+        elif not c['printing']:
+            return None
+        elif afc.print_tool_temperatures and not afc.disable_print_temp_check:
+            index = int(str(c['map']).lstrip('T'))
+            if index < 0:
+                raise ValueError('invalid original tool map')
+            value = afc.print_tool_temperatures[index]
+            if value is None:
+                value = c['initial_temp']
+        else:
+            value = c['initial_temp']
+        heater = afc.toolhead.get_extruder().get_heater()
+        if (not isinstance(value,(int,float)) or not math.isfinite(value)
+                or value <= 0 or value < heater.min_extrude_temp):
+            raise ValueError('original load temperature not confirmed')
+        return value
+
+    def confirm(gcmd):
+        nonlocal pending
+        if not pending_live() or gcmd.get('ID','') != pending['id']:
+            raise gcmd.error('ACE transport recovery token expired')
+        c = pending
+        action = gcmd.get('ACTION','').upper()
+        if action == 'LATER':
+            gcode.respond_raw('// action:prompt_end')
+            return
+        if action != 'OK' or c['phase'] != 'waiting':
+            raise gcmd.error('ACE transport recovery not available; cancel/reset or inspect failure')
+        old,new = c['old'],c['new']
+        try:
+            guard(c)
+            afc.toolhead.wait_moves()
+            guard(c)
+            if afc.verify_macro_positions():
+                raise ValueError('macro positions not verified')
+            target_temp = load_temperature(c)
+            with unit._operation():
+                stationary(c)
+                guard(c,owned=True)
+                # Irreversible logical handoff; consume confirmation before
+                # mutation. No second OK or repeat of cutter/park movement.
+                c['phase']='committing'
+                if c.get('kind') == 'load':
+                    # No old unload or cutter: native unload already committed.
+                    # User confirms physical park; native sensor cannot measure it.
+                    new.tool_loaded=False
+                    afc.current_loading=None
+                    new.status=AFCLaneState.LOADED
+                    unit._set_hub_state(new,False)
+                    new.loaded_to_hub=True
+                    unit._hub_load_suppressed.add(new.name)
+                    afc.save_vars()
+                else:
+                    slot = unit._get_slot(old.name)
+                    unit._assist_suppressed.add(slot)
+                    old.unsync_to_extruder(update_current=False,gcmd=gcmd)
+                    if old.buffer_obj is not None:
+                        old.buffer_obj.disable_buffer()
+                    old.espooler.disable_timer()
+                    old.reactor.update_timer(old.cb_update_weight, old.reactor.NEVER)
+                    old.past_extruder_position = -1
+                    old.save_counter = -1
+                    guard(c,owned=True)
+                    old.tool_loaded = False
+                    old.extruder_obj.lane_loaded = None
+                    afc.current_loading = None
+                    old.status = AFCLaneState.LOADED
+                    unit._set_hub_state(old,False)
+                    old.loaded_to_hub = True
+                    unit._hub_load_suppressed.add(old.name)
+                    afc.save_vars()
+                    afc.spool.set_active_spool(None)
+                    unit.lane_tool_unloaded(old,gcmd=gcmd)
+                stationary(c,parked=True)
+            gcode.respond_raw('// action:prompt_end')
+            guard(c,parked=True)
+            if c.get('kind') != 'load' and afc.post_unload_macro is not None:
+                afc.run_script(afc.post_unload_macro,gcmd=gcmd)
+                afc.toolhead.wait_moves()
+                guard(c,parked=True)
+            # Keep AFC's original position; RESET_FAILURE would discard it.
+            afc.error.set_error_state(False)
+            afc.error.pause=False
+            afc.next_lane_load=new.name
+            c['phase']='loading'
+            c['armed']=False
+            original_check = afc._check_extruder_temp
+            def heat(lane,no_wait=False):
+                if lane is not new:
+                    raise ValueError('unexpected recovery heating lane')
+                if target_temp is None:
+                    return original_check(lane,no_wait=no_wait)
+                # Explicit original print/command target instead of native
+                # paused-job material fallback. Native M109 enforces limits.
+                afc.run_script(f'M109 S{target_temp:g}',gcmd=gcmd)
+                return True
+            try:
+                if target_temp is not None:
+                    afc._check_extruder_temp=heat
+                success=afc.TOOL_LOAD(new,c['purge'],set_start_time=False,gcmd=gcmd)
+            finally:
+                afc._check_extruder_temp=original_check
+                afc.next_lane_load=None
+            afc.toolhead.wait_moves()
+            if (not success or afc.error_state or not alive(c) or not same_job(c)
+                    or not position_ok(c) or afc.current != new.name
+                    or new.extruder_obj.lane_loaded != new.name or not new.tool_loaded
+                    or any(l is not new and l.tool_loaded for l in unit.lanes.values())
+                    or not known(new.hub_obj.state,1)
+                    or not known(new.get_toolhead_pre_sensor_state(),1)
+                    or unit._operation_active or unit._rollback_assist_active):
+                raise ValueError('target lane load not confirmed; no resume')
+            # Successful native load includes purge/kick/wipe and post-load.
+            # Check fresh ACE target assist before releasing the RESUME guard.
+            slot=unit._get_slot(new.name)
+            def guard_loaded_recovery(c):
+                if not alive(c) or not same_job(c) or not position_ok(c) or afc.current != new.name or not new.tool_loaded:
+                    raise ValueError('loaded recovery context changed')
+            status=_status_read(unit,c['ace'],lambda: guard_loaded_recovery(c))
+            rows=status.get('slots',[])
+            if (not alive(c) or not same_job(c) or not position_ok(c)
+                    or len(rows)!=4 or unit._feed_assist_active != {slot}
+                    or status.get('status') not in ('ready','busy')
+                    or status.get('cc1_explicit_initial_status') is not True
+                    or type(status.get('feed_assist_count')) is not int
+                    or status['feed_assist_count'] < 0
+                    or any(r.get('index')!=i or r.get('status') not in ('ready','empty')
+                           or r.get('slot_status')!=('assisting' if i==slot else 'ready')
+                           for i,r in enumerate(rows)) or rows[slot]['status']!='ready'):
+                raise ValueError('target feed assist not confirmed; no resume')
+            if c['printing']:
+                c['phase']='resuming'
+                # Native AFC_RESUME invokes RESUME_BASE before restoring the
+                # AFC position. Defer just the virtual-SD dispatch until that
+                # restore has returned successfully; never stream on failure.
+                native_resume = sd.do_resume
+                requested = False
+                def defer_resume():
+                    nonlocal requested
+                    if requested or not same_job(c,settled=False) or sd.is_active():
+                        raise ValueError('unexpected virtual SD resume request')
+                    requested = True
+                macro = printer.lookup_object('gcode_macro _global_var')
+                original_macro_temp = macro.variables['target_extruder']
+                if (not isinstance(original_macro_temp,(int,float))
+                        or not math.isfinite(original_macro_temp)):
+                    raise ValueError('COSMOS original resume temperature unavailable')
+                had = 'do_resume' in vars(sd)
+                prior = vars(sd).get('do_resume')
+                sd.do_resume = defer_resume
+                pending=None
+                try:
+                    afc.run_script(f'SET_GCODE_VARIABLE MACRO=_global_var VARIABLE=target_extruder VALUE={target_temp:g}',gcmd=gcmd)
+                    afc.run_script('RESUME',gcmd=gcmd)
+                    afc.toolhead.wait_moves()
+                    if (not requested or afc.function.is_paused() or afc.position_saved
+                            or afc.error_state or afc.in_toolchange or not alive(c)
+                            or not same_job(c,settled=False) or sd.is_active()
+                            or sd.file_position != c['next_pos'] or pr.sd_paused
+                            or afc.current != new.name or not new.tool_loaded
+                            or not known(new.hub_obj.state,1)
+                            or not known(new.get_toolhead_pre_sensor_state(),1)):
+                        raise ValueError('native resume did not complete; SD not restarted')
+                    afc.run_script(f'SET_GCODE_VARIABLE MACRO=_global_var VARIABLE=target_extruder VALUE={original_macro_temp:g}',gcmd=gcmd)
+                except Exception:
+                    pending=c
+                    if same_job(c,settled=False) and not sd.is_active():
+                        pr.sd_paused = pr.is_paused = pr.pause_command_sent = True
+                    raise
+                finally:
+                    macro.variables['target_extruder'] = original_macro_temp
+                    if had:
+                        sd.do_resume=prior
+                    else:
+                        del sd.do_resume
+                # The outer gcode still owns the mutex. No file dispatch until
+                # after the final validation and successful native restore.
+                if not same_job(c,settled=False) or sd.is_active():
+                    pending=c
+                    raise ValueError('original SD job changed before restart')
+                native_resume()
+            else:
+                afc.restore_pos()
+                afc.in_toolchange=False
+                pending=None
+                if afc.restore_extruder_temp_on_load_or_unload and c['new_temp'] is None:
+                    afc.run_script(f"M104 S{c['initial_temp']:g}",gcmd=gcmd)
+            try:
+                if new.extruder_obj.estats._stats_ready:
+                    new.extruder_obj.estats.increase_toolcount_change()
+            except Exception as stats_exc:
+                unit.logger.warning('CC1 recovery statistics update failed: '+str(stats_exc))
+            unit.logger.info(f'CC1 transport recovery completed: {old.name} -> {new.name}')
+        except Exception as exc:
+            if (c['phase']=='loading' and c['armed'] and c.get('kind')=='load'
+                    and alive(c) and same_job(c) and position_ok(c)
+                    and afc.error_state and not unit._operation_active
+                    and afc.next_lane_load is None and afc.current is None
+                    and new.extruder_obj.lane_loaded is None and old.loaded_to_hub
+                    and new.status==AFCLaneState.ERROR
+                    and not any(l.tool_loaded for l in unit.lanes.values())
+                    and not unit._feed_assist_active and not unit._rollback_assist_active):
+                c['phase']='waiting'
+                c['id']=uuid.uuid4().hex.upper()
+                c['armed']=False
+                pending=c
+                popup(c,exc)
+            elif c['phase']=='waiting':
+                # No mutation or new motion happened. Correct the path, retry OK.
+                popup(c,exc)
+                gcmd.respond_info('ACE park recovery: '+str(exc))
+            else:
+                # A failed load cannot replay the unload or confirmation. Keep
+                # RESUME blocked for this SD job until actual cancellation.
+                c['phase']='failed'
+                pending=c
+                afc.in_toolchange=True
+                afc.error.set_error_state(True)
+                unit.logger.error('CC1 manual park continuation failed: '+str(exc))
+                gcode.respond_raw('// action:prompt_end')
+                gcode.respond_raw('// action:prompt_begin ACE 2 Pro - Recovery fehlgeschlagen')
+                gcode.respond_raw('// action:prompt_text '+str(exc).replace('\n',' ').replace('|',' ')[:300])
+                gcode.respond_raw('// action:prompt_text Kein automatischer Neustart. Druckauftrag abbrechen oder bei manuellem Wechsel den Filamentweg prüfen und Parkposition zurücksetzen.')
+                gcode.respond_raw(f"// action:prompt_footer_button Schließen|CC_ACE_PARK_CONTINUE ID={c['id']} ACTION=LATER|secondary")
+                gcode.respond_raw('// action:prompt_show')
+
+    def reopen(gcmd):
+        if not pending_live() or pending['phase']!='waiting':
+            raise gcmd.error('No pending ACE transport recovery confirmation')
+        popup(pending)
+
+    gcode.register_command('CC_ACE_PARK_CONTINUE',confirm,desc='Confirm manual park and complete interrupted toolchange')
+    try:
+        gcode.register_command('CC_ACE_PARK_RECOVERY',reopen,desc='Reopen pending manual park confirmation')
+    except Exception:
+        gcode.register_command('CC_ACE_PARK_CONTINUE',None)
+        raise
+    try:
+        gcode.register_command('CC_ACE_LOAD_RECOVERY',reopen,desc='Reopen pending ACE transport recovery')
+    except Exception:
+        gcode.register_command('CC_ACE_PARK_RECOVERY',None)
+        gcode.register_command('CC_ACE_PARK_CONTINUE',None)
+        raise
+    afc.CHANGE_TOOL=change
+    unit._cc1_park_failure=mark
+    unit._cc1_load_failure=mark_load
+    unit._cc1_normal_load=normal_load
+
+
+# dev6f: only ordinary, identified toolchanges on the free Bowden path.
+def _cc1_bowden_recovery(unit, target, samples, move, relief, *, extra=300):
+    """Return (hit, used, diagnosis); all motion callbacks prove stopped state.
+
+    move(distance, encoder_remaining, slow) preserves the existing sensor and
+    motor envelope checks. No extra reads during a movement. No automatic
+    recovery after an exception or an ambiguous measurement.
+    """
+    if not math.isfinite(target) or target <= 0 or not 0 <= extra <= 300 or not samples:
+        raise ValueError('invalid CC1 Bowden recovery envelope')
+    def checked(sample, expected=None):
+        if sample is None or len(sample) != 3:
+            raise ValueError('missing CC1 Bowden recovery measurement')
+        d,m,e = sample
+        if (not all(math.isfinite(x) for x in sample) or d <= 0
+                or not _cc1_encoder_progress_valid(d,m,e)
+                or (expected is not None and d!=expected)):
+            raise ValueError('invalid CC1 Bowden recovery measurement')
+        return e
+    def diagnosis(sample):
+        _,m,e=sample
+        return (f'{_cc1_slip_level(sample)}: motor={m:g} mm, encoder={e:g} mm, '
+                + (f'deviation={100*max(0,1-e/m):.1f}%' if m>0 else 'motor counter zero'))
+    position=sum(checked(s) for s in samples)
+    last=samples[-1]
+    used=0
+    relieved=False
+    reactor=unit.afc.reactor
+    deadline=reactor.monotonic()+60.
+    for s in samples:
+        if _cc1_slip_level(s) in ('strong','massive','stall','unknown'):
+            unit.logger.info('CC1 Bowden deviation: '+diagnosis(s))
+    for _ in range(6):
+        remaining=target-position
+        if remaining<1 or reactor.monotonic()>=deadline:
+            break
+        kind=_cc1_slip_level(last)
+        reverse=0
+        test=kind == 'stall' or (kind == 'massive' and last[1] >= 20)
+        if test:
+            # Never repeat a relief or use it near the upstream reference.
+            # Reserve enough distance for a test with positive net progress.
+            if relieved or relief is None or position<30 or extra-used<45:
+                break
+            used+=15
+            reverse=relief()
+            if not math.isfinite(reverse) or not 5<=reverse<=17:
+                raise ValueError('CC1 recovery reverse travel unconfirmed')
+            position-=reverse
+            relieved=True
+            remaining=target-position
+            if reactor.monotonic()>=deadline:
+                break
+        cap=_cc1_slip_cap(kind)
+        distance=int(min(cap,remaining,extra-used))
+        if distance<1:
+            break
+        used+=distance
+        unit.logger.info(f'CC1 adaptive Bowden recovery: {kind}, request={distance} mm, '
+                         f'encoder_remaining={remaining:.1f} mm, motor_budget={extra-used} mm')
+        hit,sample=move(distance,remaining,kind in ('strong','massive','stall'))
+        if hit:
+            return True,used,None
+        e=checked(sample,distance)
+        if e>remaining+10:
+            raise ValueError('CC1 recovery encoder outside physical envelope')
+        position+=e
+        last=sample
+        if test:
+            _,m,_=sample
+            unit.logger.info('CC1 Bowden test: '+diagnosis(sample))
+            if (m>0 and e<.5*m) or e<=reverse:
+                return False,used,'test transport insufficient; '+diagnosis(last)
+    return False,used,'bounded Bowden recovery stopped; '+diagnosis(last)
+
+
+def _cc1_note_load_failure(unit,lane,phase,message):
+    """Only a deliberate exhaustion of verified free motion reaches here."""
+    mark=getattr(unit,'_cc1_load_failure',None)
+    if mark is not None:
+        try:
+            mark(lane,phase,message)
+        except Exception as exc:
+            unit.logger.warning('CC1 load recovery context not captured: '+str(exc))
+
+
+# dev6f3: a stopped, fresh, directional row can credit encoder travel even
+# when the motor counter is shorter than requested. Caller proves freshness,
+# lane, direction, sensor envelope and stationary state. This is not a
+# freshness or communication-retry test. Preserve the upper motor ceiling.
+def _cc1_encoder_progress_valid(request, motor, encoder):
+    return (all(math.isfinite(x) for x in (request,motor,encoder))
+            and request > 0 and 0 <= motor <= request+10 and encoder >= 0
+            and (motor > 0 or encoder > 0))
+
+
+# dev6f4: common stopped transport classification. Callers validate the
+# direction, freshness, sensor/path, upper motor limit and encoder envelope.
+# The level is advisory; it does not itself establish a safe motion or fault.
+def _cc1_slip_level(sample):
+    _, m, e = sample
+    if e < 2:
+        return 'stall'
+    if m == 0:
+        return 'unknown'
+    # On a short leg allow one mm quantization and two mm modest deviation.
+    # Do not let the short-leg rule conceal severe relative slip.
+    if m < 20:
+        if m-e <= 1:
+            return 'normal'
+        if m-e <= 2:
+            return 'elevated'
+    if e/m < .2:
+        return 'massive'
+    if e/m < .5:
+        return 'strong'
+    if e/m < .8:
+        return 'elevated'
+    return 'normal'
+
+
+def _cc1_slip_cap(kind):
+    # Unknown motor counter is not evidence of slip. Encoder still counts.
+    return 30 if kind in ('massive', 'stall') else 60 if kind == 'strong' else 150
+
+
+def _cc1_recovery(unit, target, samples, move, *, extra=300, relief=None, tolerance=0):
+    """Return (success, extra commanded motor mm). No retry on exceptions.
+
+    move(distance, remaining) returns (sensor_hit, (request, motor, encoder)).
+    A successful sensor edge must already have a confirmed stationary motor.
+    relief() returns measured reverse travel after a verified 15 mm command.
+    """
+    if not math.isfinite(target) or target <= 0 or not 0 <= extra <= 300:
+        raise ValueError('invalid CC1 recovery budget')
+    def checked(sample, expected=None):
+        if sample is None or len(sample) != 3:
+            raise ValueError('missing CC1 recovery measurement')
+        d, m, e = sample
+        if (not all(math.isfinite(x) for x in sample) or d <= 0
+                or not _cc1_encoder_progress_valid(d,m,e)
+                or (expected is not None and d != expected)):
+            raise _CC1RecoveryMeasurementError(sample, expected)
+        return e
+    if not samples:
+        raise ValueError('CC1 recovery requires measured initial movement')
+    position = sum(checked(s) for s in samples)
+    last = samples[-1]
+    used = 0
+    relieved = False
+    reactor = unit.afc.reactor
+    deadline = reactor.monotonic() + 60.
+    for _ in range(6):
+        remaining = target - position
+        if tolerance and abs(remaining) <= tolerance:
+            return True, used
+        if remaining < 1 or reactor.monotonic() >= deadline:
+            break
+        kind = _cc1_slip_level(last)
+        if kind == 'stall':
+            # Never back out across the upstream reference or repeat a relief.
+            if relief is None or relieved or position < 30 or extra-used < 16:
+                break
+            used += 15
+            reverse = relief()
+            if not math.isfinite(reverse) or not 5 <= reverse <= 17:
+                raise ValueError('CC1 recovery reverse travel unconfirmed')
+            position -= reverse
+            relieved = True
+            remaining = target - position
+            if reactor.monotonic() >= deadline:
+                break
+        distance = int(min(_cc1_slip_cap(kind), remaining, extra-used))
+        if distance < 1:
+            break
+        used += distance
+        unit.logger.info(f'CC1 adaptive recovery: request={distance} mm, '
+                         f'encoder_remaining={remaining:.1f} mm, motor_budget={extra-used} mm, slip={kind}')
+        reached, sample = move(distance, remaining)
+        if reached:
+            return True, used
+        e = checked(sample, distance)
+        if e > remaining + 10:
+            raise ValueError('CC1 recovery encoder outside physical envelope')
+        position += e
+        last = sample
+    if tolerance and abs(target-position) <= tolerance:
+        return True, used
+    return False, used
+
+
+def _cc1_relief_move(unit, lane, slot, *, reverse, guard):
+    """One 15 mm opposite-direction ACE-only movement, on a clear gear path.
+
+    The caller supplies its original connection/sensor invariants. A change
+    to either boundary is a fault, not permission to continue the recovery.
+    """
+    ace = unit._ace
+    serial = ace._serial
+    reactor = unit.afc.reactor
+    def check():
+        guard()
+        if (unit._ace is not ace or not ace.connected or ace._serial is not serial
+                or serial is None or unit.printer.is_shutdown()
+                or unit._feed_assist_active or unit._rollback_assist_active
+                or not lane.hub_obj.state or lane.get_toolhead_pre_sensor_state()):
+            raise ValueError('CC1 recovery relief lost safe path')
+    def idle():
+        check()
+        status = _status_read(unit, ace, check)
+        check()
+        slots = status.get('slots', [])
+        if (len(slots) != 4 or status.get('status') != 'ready'
+                or status.get(EJECT_STATUS_KEY) is not True
+                or status.get('feed_assist_count') != 0
+                or any(r.get('index') != i or r.get('slot_status') != 'ready'
+                       or r.get('status') not in ('ready','empty')
+                       for i,r in enumerate(slots))
+                or slots[slot].get('status') != 'ready'):
+            raise ValueError('CC1 recovery relief requires verified idle')
+    def row():
+        check()
+        result = _status_read(unit, ace, check, encoder=True)
+        check()
+        return result[FEED_INFO_KEY][slot]
+    def sensor():
+        check()
+        return False
+    rate = int(min(25, unit.retract_speed if reverse else unit.load_approach_speed))
+    if rate < 1:
+        raise ValueError('invalid CC1 recovery relief speed')
+    idle()
+    before = row()
+    check()
+    try:
+        recovered = _cc1_free_ack(unit, slot,
+                    'unwind_filament' if reverse else 'feed_filament',
+                    15, rate, check, sensor, before, encoder_limit=17, sensor_referenced=False)
+        if recovered is not None:
+            hit, m, e, _ = recovered
+            check()
+            if hit or not 0 <= m <= 17 or not 5 <= e <= 17:
+                raise ValueError('CC1 communication relief travel unconfirmed')
+            return e
+        check()
+        if (not unit._wait_for_feed_complete(slot, 15, rate,
+                SimpleNamespace(get_toolhead_pre_sensor_state=sensor))
+                or unit._last_move_error is not None):
+            raise ValueError('CC1 recovery relief movement not confirmed')
+        idle()
+        first = row()
+        reactor.pause(reactor.monotonic() + .1)
+        second = row()
+        idle()
+        m = abs(first['length'])
+        e = -first['decoder'] if reverse else first['decoder']
+        if (first != second or first == before or not 0 <= m <= 17
+                or not 5 <= e <= 17 or unit._last_move_error is not None):
+            raise ValueError('CC1 recovery relief encoder not confirmed')
+        unit.logger.info(f'CC1 recovery relief: reverse={reverse}, motor={m}, encoder={e}')
+        return e
+    except Exception:
+        if unit._ace is ace and ace.connected and ace._serial is serial:
+            if reverse:
+                ace.stop_unwind_filament(slot)
+            else:
+                unit._stop_feed_at_sensor(slot)
+        raise
 
 
 def _adaptive_transport(unit, lane, extruder, limit, gcmd, *, park_only=False, calibration_limit=None, cold_heater=None):
@@ -1182,7 +2964,7 @@ def _adaptive_transport(unit, lane, extruder, limit, gcmd, *, park_only=False, c
     serial = ace._serial
     if serial is None:
         raise ValueError('no live serial connection')
-    runout = not park_only and _native_infinite_rollover(unit, lane)
+    runout = not park_only and _cc1_runout_unload(unit, lane)
     if park_only:
         if cold_heater is not None:
             raise ValueError('cold extrusion not permitted during calibration')
@@ -1202,6 +2984,9 @@ def _adaptive_transport(unit, lane, extruder, limit, gcmd, *, park_only=False, c
     slot_present = True
     moving = False
     stop_requested = False
+    adaptive = not park_only and not runout and cold_heater is None
+    communication = not park_only and cold_heater is None
+    last_confirmed_row = None
 
     def guard():
         if unit._ace is not ace or not ace.connected or ace._serial is not serial or unit.printer.is_shutdown():
@@ -1242,7 +3027,8 @@ def _adaptive_transport(unit, lane, extruder, limit, gcmd, *, park_only=False, c
         guard()
         if unit._feed_assist_active or unit._rollback_assist_active:
             raise ValueError('explicit measurement requires inactive assist')
-        result = ace.send_command('get_feed_info', timeout=2.)
+        result = (_cc1_comm_read(unit, ace, guard, 'get_feed_info', exhausted_as_value=True) if communication else
+                  ace.send_command('get_feed_info', timeout=2.))
         guard()
         if unit._feed_assist_active or unit._rollback_assist_active:
             raise ValueError('assist activated during measurement')
@@ -1296,19 +3082,37 @@ def _adaptive_transport(unit, lane, extruder, limit, gcmd, *, park_only=False, c
                         return
             except Exception:
                 pass
+        if communication:
+            _cc1_stop_verified(unit,ace,slot,'stop_unwind_filament',guard,
+                lambda: _cc1_stationary_read(unit,ace,slot,guard,allow_empty=runout))
+            moving = False
+            return
         raise ValueError('ACE2 STOP not confirmed; inspect path manually')
 
-    def stopped_values(requested, encoder_extra=2, *, encoder_limit=None, handoff=False):
+    def check_handoff_path():
+        guard()
+        t, h = tool(), hub.state
+        if (type(t) not in (bool, int) or t != 0
+                or type(h) not in (bool, int) or h != 1
+                or moving or unit._feed_assist_active or unit._rollback_assist_active):
+            raise ValueError('CC1 handoff requires stopped drives, clear toolhead and occupied hub')
+
+    def stopped_values(requested, encoder_extra=2, *, encoder_limit=None, handoff=False,
+                       baseline=None):
+        nonlocal last_confirmed_row
         from extras.AFC_ACE2 import ACETimeoutError
         last = None
         peak_m = peak_e = 0
+        sensor_handoff = handoff and adaptive
         for _ in range(5):
             pause(.1)
             if not park_only:
                 if state(stopped=True) != 'ready':
                     stop()
                     raise ValueError('encoder measurement requires stopped motor')
-                if handoff and (tool() or not hub.state):
+                if sensor_handoff:
+                    check_handoff_path()
+                elif handoff and (tool() or not hub.state):
                     raise ValueError('handoff measurement requires clear tool and occupied hub')
             try:
                 sample = row()
@@ -1318,87 +3122,313 @@ def _adaptive_transport(unit, lane, extruder, limit, gcmd, *, park_only=False, c
                 # Retry only a read, not a movement, after verifying idle again.
                 last = None
                 continue
-            m, e = values(sample, requested, encoder_extra, encoder_limit=encoder_limit)
+            if sensor_handoff:
+                # Motor travel remains a hard safety ceiling. The encoder is
+                # position accounting, NOT proof of the coupled handoff.
+                m, e = abs(sample['length']), -sample['decoder']
+                if not (math.isfinite(m) and 0 <= m <= requested + 2):
+                    raise ValueError('invalid handoff motor travel (safety limit)')
+                if not math.isfinite(e):
+                    raise ValueError('invalid handoff encoder data')
+            else:
+                m, e = values(sample, requested, encoder_extra, encoder_limit=encoder_limit)
             idle = state(stopped=True) == 'ready'
             if not park_only and not idle:
                 stop()
                 raise ValueError('motor changed state during stopped encoder measurement')
+            if sensor_handoff:
+                check_handoff_path()
+                peak_m = max(peak_m, m)
+                if idle and sample == last:
+                    last_confirmed_row = sample
+                    # No encoder credit for a reading outside the signed
+                    # geometric envelope. Hub clearance is the next reference.
+                    credit = e if 0 < e <= requested else 0
+                    # A zero motor counter is not a reason to reject a clear
+                    # sensor: charge the entire bounded command instead.
+                    debit = peak_m if m > 0 else requested + 2
+                    if credit != e or credit == 0 or abs(m-e) > 5 or m == 0:
+                        unit.logger.info(f'CC1 sensor handoff accepted: motor={m}, encoder={e}, '
+                                         f'encoder_credit={credit}, motor_debit={debit}; toolhead clear')
+                    return debit, credit
+                last = sample
+                continue
             if handoff:
                 if tool() or not hub.state or m <= 0 or e <= 0 or abs(m-e) > 5:
                     raise ValueError('invalid stopped handoff sensor, progress or slip')
                 if m < peak_m-1 or e < peak_e-1:
                     raise ValueError('stopped handoff counter regression')
                 peak_m, peak_e = max(peak_m,m), max(peak_e,e)
-            if idle and m > 0 and sample == last:
+            if idle and (m > 0 or (adaptive and e > 0)) and sample == last:
+                if baseline is not None and sample == baseline:
+                    raise ValueError('CC1 retract measurement did not change')
+                last_confirmed_row = sample
                 return (peak_m,peak_e) if handoff else (m,e)
             last = sample
         raise ValueError('no stable stopped encoder measurement of confirmed motion')
 
+    def sync_handoff_recovery():
+        """Bounded normal heated coupled retract; no reversal with engaged gears."""
+        nonlocal last_confirmed_row, moving, stop_requested
+        from extras.AFC_ACE2 import ACETimeoutError
+        def path():
+            guard()
+            t, h = tool(), hub.state
+            if (type(t) not in (bool, int) or t not in (0, 1)
+                    or type(h) not in (bool, int) or h != 1
+                    or unit._feed_assist_active or unit._rollback_assist_active):
+                raise ValueError('CC1 sync recovery path or assist changed')
+            return bool(t)
+
+        def idle():
+            path()
+            if moving or state(stopped=True) != 'ready':
+                raise ValueError('CC1 sync recovery requires confirmed stop')
+            path()
+
+        def measure(requested, baseline, *, after_lost_ack=False):
+            nonlocal last_confirmed_row
+            last = None
+            peak_m = 0
+            for _ in range(5):
+                pause(.1)
+                idle()
+                try:
+                    sample = dict(row())
+                except ACETimeoutError:
+                    last = None
+                    continue
+                idle()
+                if (after_lost_ack and sample==baseline and not path() and sample==last):
+                    check_handoff_path()
+                    last_confirmed_row=sample
+                    return True,requested+2,0
+                if after_lost_ack and sample==baseline and not path():
+                    last=sample
+                    continue
+                if (any(type(sample.get(k)) is not int for k in ('steps', 'length', 'decoder'))
+                        or not 0 <= abs(sample['length']) <= requested + 2):
+                    raise ValueError('CC1 sync recovery invalid motor or encoder row')
+                m, e = abs(sample['length']), -sample['decoder']
+                peak_m = max(peak_m, m)
+                if sample == last:
+                    occupied = path()
+                    fresh = sample != baseline and (sample['steps'] > 0 or e > 0)
+                    last_confirmed_row = sample
+                    credit = e if fresh and 0 < e <= requested else 0
+                    debit = peak_m if fresh and m > 0 else requested + 2
+                    if not occupied:
+                        # Physical clearance is decisive, even for zero or
+                        # implausible encoder travel. Never credit a stale row.
+                        check_handoff_path()
+                        return True, debit, credit
+                    # Still in gears: ONLY a fresh, directional, settled
+                    # measurement of actual progress may authorize another leg.
+                    if not fresh or credit < 2:
+                        raise ValueError('CC1 sync recovery no confirmed reverse progress')
+                    return False, debit, credit
+                last = sample
+            raise ValueError('CC1 sync recovery no stable stopped encoder measurement')
+
+        afc.toolhead.wait_moves()
+        idle()
+        baseline = dict(row())
+        if not path():
+            idle()
+            check_handoff_path()
+            last_confirmed_row = baseline
+            return 0, 0, 0
+        motor_sum = encoder_sum = extra_used = 0
+        # First leg retains configured sync_unload_mm. Two extra 25 mm legs
+        # at most, charged against the same 300 mm downstream recovery reserve.
+        recovery_deadline = None
+        for attempt in range(3):
+            if not path():
+                idle()
+                check_handoff_path()
+                return motor_sum, encoder_sum, extra_used
+            requested = limit if attempt == 0 else min(25, 50 - extra_used)
+            if (requested < 1 or motor_sum + requested + 2 > cap - park
+                    or (recovery_deadline is not None and now() >= recovery_deadline)):
+                raise ValueError('CC1 sync recovery budget exhausted')
+            if not extruder.get_heater().can_extrude:
+                raise ValueError('CC1 sync recovery hotend cannot extrude')
+            if attempt:
+                extra_used += requested
+                unit.logger.info(f'CC1 sync handoff recovery: attempt={attempt}/2, '
+                                 f'request={requested} mm, encoder_total={encoder_sum} mm, '
+                                 f'extra_remaining={50-extra_used} mm')
+            if state(stopped=True) != 'ready':
+                raise ValueError('ACE2 not idle before retract')
+            def stop_coupled():
+                nonlocal moving, stop_requested
+                _cc1_stop_verified(unit,ace,slot,'stop_unwind_filament',guard,
+                                   lambda: _cc1_stationary_read(unit,ace,slot,guard))
+                moving = False
+                stop_requested = True
+            def mark_start():
+                nonlocal moving,stop_requested
+                moving = True
+                stop_requested = False
+            sent = _cc1_coupled_retract_start(unit,ace,slot,requested,speed,path,baseline,path,stop_coupled,mark_start)
+            if sent is None:
+                reached,m,e = measure(requested,baseline,after_lost_ack=True)
+                if not reached:
+                    raise ValueError('CC1 coupled retract clearance lost')
+                return motor_sum+m,encoder_sum+e,extra_used
+            moving = True
+            stop_requested = False
+            begun = now()
+            # Include per-step wait_moves overhead; retain a hard finite
+            # deadline as well as a hard commanded E distance ceiling.
+            deadline = begun + requested / speed + math.ceil(requested / 5.) * .35 + 5.
+            if recovery_deadline is not None:
+                deadline = min(deadline, recovery_deadline)
+            e_total = idle_frames = 0
+            checked = sent
+            while True:
+                occupied = path()
+                checked, seen = heartbeat(checked)
+                if seen is not None:
+                    idle_frames = idle_frames + 1 if seen == 'ready' else 0
+                # Always inspect physical clearance after the previous E
+                # step, INCLUDING the last step crossing the time boundary.
+                if not occupied or not path():
+                    break
+                if (e_total >= requested or now() >= deadline
+                        or (idle_frames >= 2 and now() >= begun + unit.feed_departure_timeout)):
+                    break
+                if not extruder.get_heater().can_extrude:
+                    raise ValueError('CC1 sync recovery hotend cannot extrude')
+                step = min(5, requested - e_total)
+                afc.move_e_pos(-step, speed, 'CC1 adaptive unload', wait_tool=True)
+                e_total += step
+            afc.toolhead.wait_moves()
+            stop()  # no new motion unless the existing double-idle STOP succeeds
+            reached, m, e = measure(requested, baseline)
+            motor_sum += m
+            encoder_sum += e
+            unit.logger.info(f'CC1 sync handoff leg: request={requested}, '
+                             f'E={e_total}, motor_debit={m}, encoder_credit={e}, '
+                             f'toolhead_clear={reached}')
+            if reached:
+                check_handoff_path()
+                return motor_sum, encoder_sum, extra_used
+            baseline = dict(last_confirmed_row)
+            if recovery_deadline is None:
+                recovery_deadline = now() + 30.
+        # All three legs have completed STOP and settled measurement. Only
+        # this terminal failure can enable manual recovery with occupied
+        # toolhead. Never qualify ambiguous ACK/STOP/measurement errors.
+        if not moving and stop_requested and path():
+            raise _CC1ManualHandoffError('CC1 sync handoff recovery exhausted; toolhead still occupied')
+        raise ValueError('CC1 sync handoff recovery exhausted; toolhead still occupied')
+
     try:
+        handoff_recovery_used = 0
         encoder_used = motor_used = 0
         handoff_required = not park_only
         if not park_only:
             afc.toolhead.wait_moves()
-            unit._stop_feed_assist(slot)
+            if adaptive:
+                _cc1_stop_unload_assist(unit, ace, slot, guard)
+            else:
+                unit._stop_feed_assist(slot)
+                if communication and (unit._feed_assist_active or unit._rollback_assist_active):
+                    _cc1_stop_unload_assist(unit,ace,slot,guard,allow_empty=runout)
             if unit._feed_assist_active or unit._rollback_assist_active:
                 raise ValueError('ACE2 assist stop not confirmed')
             # Re-read physical switches AFTER the native quick pull/cut/tip
             # phase and after stopping rollback assist, not from stale status.
             if runout:
                 if state(stopped=True) != 'ready':
-                    raise ValueError('infinite spool: ACE not idle after rollback assist')
+                    raise ValueError('runout: ACE not idle after rollback assist')
                 h, t = hub.state, tool()
                 if any(type(v) not in (bool, int) or v not in (0, 1) for v in (h, t)):
-                    raise ValueError(f'infinite spool: unknown sensor state hub={h!r}, toolhead={t!r}')
-                unit.logger.info(f'CC1 infinite spool {lane.name}: after assist hub={bool(h)} toolhead={bool(t)} slot_present={slot_present}')
+                    raise ValueError(f'runout: unknown sensor state hub={h!r}, toolhead={t!r}')
+                unit.logger.info(f'CC1 runout {lane.name}: after assist hub={bool(h)} toolhead={bool(t)} slot_present={slot_present}')
                 # A continuous path cannot have filament at the downstream
                 # switch but none at the upstream switch. Do not fast-pull
                 # potentially disconnected material or mark it cleared.
                 if t and not h:
-                    raise ValueError('infinite spool: hub clear but toolhead occupied after rollback assist; inspect continuous path')
+                    raise ValueError('runout: hub clear but toolhead occupied after rollback assist; inspect continuous path')
                 handoff_required = bool(t)
                 if not t:
                     lane.unsync_to_extruder(gcmd=gcmd)
         if handoff_required:
-            # Sensor-referenced search, no CMD76 while either motor moves.
-            requested = limit
-            sent = start(requested, speed, sensor_controlled=True)
-            begun = now()
-            deadline = begun + requested / speed + 5.
-            e_total = 0
-            checked = sent
-            idle_frames = 0
-            while now() < deadline:
-                guard()
-                if not hub.state:
-                    raise ValueError('hub cleared during handoff')
-                checked, seen = heartbeat(checked)
-                if seen is not None:
-                    idle_frames = idle_frames + 1 if seen == 'ready' else 0
-                if not hub.state or unit._feed_assist_active or unit._rollback_assist_active:
-                    raise ValueError('path or assist changed during handoff')
-                if not tool():
-                    stop()
-                    break
-                # A single transient ready frame is not completion. Two
-                # fresh ready frames after native departure grace, with the
-                # sensor still occupied, indicate a premature stop.
-                if (e_total >= limit or (idle_frames >= 2 and
-                        now() >= begun + unit.feed_departure_timeout)):
-                    raise ValueError('toolhead sensor still occupied at search limit')
-                step = min(5, limit - e_total)
-                if cold_heater is None:
-                    afc.move_e_pos(-step, speed, 'CC1 adaptive unload', wait_tool=True)
-                else:
-                    cold_retract_step_preview(unit, lane, extruder, cold_heater, step, speed)
-                e_total += step
+            if adaptive:
+                m, e, handoff_recovery_used = sync_handoff_recovery()
             else:
-                raise ValueError('adaptive handoff timeout')
-            if tool() or not hub.state:
-                raise ValueError('adaptive handoff clearance not stable')
-            m, e = stopped_values(requested, encoder_extra=5, handoff=True)
-            if tool() or not hub.state or e <= 0 or abs(m-e) > 5 or e > limit:
-                raise ValueError('adaptive handoff final progress invalid')
+                # Sensor-referenced search, no CMD76 while either motor moves.
+                requested = limit
+                if communication:
+                    if state(stopped=True) != 'ready':
+                        raise ValueError('ACE2 not idle before retract')
+                    def runout_path():
+                        guard()
+                        if not hub.state or unit._feed_assist_active or unit._rollback_assist_active:
+                            raise ValueError('runout coupled retract path changed')
+                        return bool(tool())
+                    def stop_runout():
+                        nonlocal moving,stop_requested
+                        _cc1_stop_verified(unit,ace,slot,'stop_unwind_filament',guard,
+                            lambda: _cc1_stationary_read(unit,ace,slot,guard,allow_empty=True))
+                        moving=False
+                        stop_requested=True
+                    def mark_runout():
+                        nonlocal moving,stop_requested
+                        moving=True
+                        stop_requested=False
+                    sent = _cc1_coupled_retract_start(unit,ace,slot,requested,speed,runout_path,None,
+                                                      runout_path,stop_runout,mark_runout)
+                    # No E moves on missing ACK. If sensor already cleared, use
+                    # the original stopped measurement and existing runout checks.
+                    if sent is None:
+                        sent = now()
+                else:
+                    sent = start(requested, speed, sensor_controlled=True)
+                begun = now()
+                deadline = begun + requested / speed + 5.
+                e_total = 0
+                checked = sent
+                idle_frames = 0
+                while now() < deadline:
+                    guard()
+                    if not hub.state:
+                        raise ValueError('hub cleared during handoff')
+                    checked, seen = heartbeat(checked)
+                    if seen is not None:
+                        idle_frames = idle_frames + 1 if seen == 'ready' else 0
+                    if not hub.state or unit._feed_assist_active or unit._rollback_assist_active:
+                        raise ValueError('path or assist changed during handoff')
+                    if not tool():
+                        if moving:
+                            stop()
+                        break
+                    # A single transient ready frame is not completion. Two
+                    # fresh ready frames after native departure grace, with the
+                    # sensor still occupied, indicate a premature stop.
+                    if (e_total >= limit or (idle_frames >= 2 and
+                            now() >= begun + unit.feed_departure_timeout)):
+                        raise ValueError('toolhead sensor still occupied at search limit')
+                    step = min(5, limit - e_total)
+                    if cold_heater is None:
+                        afc.move_e_pos(-step, speed, 'CC1 adaptive unload', wait_tool=True)
+                    else:
+                        cold_retract_step_preview(unit, lane, extruder, cold_heater, step, speed)
+                    e_total += step
+                else:
+                    raise ValueError('adaptive handoff timeout')
+                if tool() or not hub.state:
+                    raise ValueError('adaptive handoff clearance not stable')
+                if adaptive:
+                    afc.toolhead.wait_moves()
+                    check_handoff_path()
+                m, e = stopped_values(requested, encoder_extra=5, handoff=True)
+                if adaptive:
+                    check_handoff_path()
+                elif tool() or not hub.state or e <= 0 or abs(m-e) > 5 or e > limit:
+                    raise ValueError('adaptive handoff final progress invalid')
             encoder_used, motor_used = e, m
             # CC1 toolhead switch is upstream of the drive gears: a clear
             # switch after confirmed STOP is the mechanical handoff reference.
@@ -1415,8 +3445,46 @@ def _adaptive_transport(unit, lane, extruder, limit, gcmd, *, park_only=False, c
             raise ValueError('no remaining retract path or motor safety budget')
         # Fast return until the physical hub clears; one bounded correction
         # for the same measured premature stop as in the older hybrid.
+        comm_hub_measurement = None
+
+        def comm_leg(method, distance, rate, path, baseline, encoder_limit, *, sensor_referenced=True):
+            nonlocal moving, stop_requested
+            if state(stopped=True) != 'ready':
+                raise ValueError('CC1 communication motion requires idle ACE')
+            if baseline is None and adaptive:
+                baseline = row()
+            moving = True
+            stop_requested = False
+            result = _cc1_free_ack(unit, slot, method, distance, rate,
+                                   guard, path, baseline, encoder_limit=encoder_limit,
+                                   sensor_referenced=sensor_referenced,allow_empty=runout)
+            if result is not None:
+                moving = False
+                stop_requested = True
+            return result
+
         def to_hub(distance):
-            sent = start(distance, unit.retract_speed, sensor_controlled=True)
+            nonlocal comm_hub_measurement, last_confirmed_row
+            comm_hub_measurement = None
+            if communication:
+                def comm_path():
+                    guard()
+                    t, h = tool(), hub.state
+                    if (type(t) not in (bool,int) or t != 0
+                            or type(h) not in (bool,int) or h not in (0,1)):
+                        raise ValueError('CC1 retract communication path changed')
+                    return not h
+                sent = now()
+                recovered = comm_leg('unwind_filament', distance, unit.retract_speed,
+                                     comm_path, last_confirmed_row, distance + 2)
+                if recovered is not None:
+                    hit, mm, ee, last_confirmed_row = recovered
+                    comm_hub_measurement = (mm, ee)
+                    if runout and state(stopped=True) != 'ready':
+                        raise ValueError('runout retract stop not confirmed')
+                    return hit
+            else:
+                sent = start(distance, unit.retract_speed, sensor_controlled=True)
             begun = now()
             if park_only:
                 # Preserve calibration sensor search; tolerate lost status reads.
@@ -1475,15 +3543,49 @@ def _adaptive_transport(unit, lane, extruder, limit, gcmd, *, park_only=False, c
                     return not local_path()
                 reactor.pause(min(deadline, now() + .05))
 
-        # For rollover only, a path already clear after the native assist
-        # does not need another hub search. The native eject follows and uses
-        # full-path geometry when we lack a verified park reference.
+        # In a native runout, a path already clear after assist does not
+        # need another hub search. Do not invent a park reference.
         if runout and (tool() not in (False, 0) or hub.state not in (False, True, 0, 1)):
-            raise ValueError('infinite spool: sensor changed before hub return')
+            raise ValueError('runout: sensor changed before hub return')
         hub_reference = bool(hub.state) or not runout
         cleared = to_hub(remaining) if hub_reference else True
-        if not cleared:
-            m, e = stopped_values(remaining, encoder_limit=encoder_remaining + 2)
+        recovery_used = 0
+        if not cleared and adaptive:
+            def safe_path():
+                guard()
+                if (tool() or not hub.state or unit._feed_assist_active
+                        or unit._rollback_assist_active):
+                    raise ValueError('CC1 retract recovery path changed')
+            def hub_values(d, r, baseline):
+                if comm_hub_measurement is not None:
+                    mm, ee = comm_hub_measurement
+                    if not (0 <= mm <= d+2 and 0 <= ee <= r+2 and (mm > 0 or ee > 0)):
+                        raise ValueError('CC1 communication hub measurement outside envelope')
+                    return mm, ee
+                return stopped_values(d, encoder_limit=r+2, baseline=baseline)
+            m, e = hub_values(remaining, encoder_remaining, last_confirmed_row)
+            def correct(d, r):
+                safe_path()
+                before = last_confirmed_row
+                if to_hub(d):
+                    return True, None
+                mm, ee = hub_values(d, r, before)
+                safe_path()
+                return False, (d, mm, ee)
+            # After the coupled handoff the gear path is clear. One forward
+            # relief is allowed only if sufficient retract progress is proven.
+            def relief():
+                nonlocal last_confirmed_row
+                ee = _cc1_relief_move(unit, lane, slot, reverse=False, guard=safe_path)
+                safe_path()
+                last_confirmed_row = row()
+                return ee
+            safe_path()
+            cleared, recovery_used = _cc1_recovery(unit, encoder_remaining,
+                [(remaining,m,e)], correct, extra=300-handoff_recovery_used, relief=relief)
+        elif not cleared:
+            m, e = (comm_hub_measurement if comm_hub_measurement is not None else
+                    stopped_values(remaining, encoder_limit=encoder_remaining + 2))
             # Sensor still occupied: only a verified bounded slip can justify
             # one correction. Its length is the remaining encoder path,
             # never motor minus encoder. Preserve the old +300mm motor ceiling.
@@ -1494,30 +3596,84 @@ def _adaptive_transport(unit, lane, extruder, limit, gcmd, *, park_only=False, c
             unit.logger.info(f'CC1 unload: bounded encoder correction {delta} mm')
             cleared = to_hub(delta)
         if not cleared or tool() or hub.state:
+            if adaptive and not cleared and not tool() and hub.state:
+                raise _CC1ManualParkError('Hub still occupied after bounded retract recovery. Check filament path.')
             raise ValueError('path occupied after retract stop')
         if runout and any(type(v) not in (bool, int) or v not in (0, 1) for v in (tool(), hub.state)):
-            raise ValueError('infinite spool: local sensor clearance not confirmed')
-        # In a runout the next native operation is full ejection, not
-        # another tool load from this lane. If no hub edge was observed or
-        # the slot is still empty, don't demand a fictional park reference.
+            raise ValueError('runout: local sensor clearance not confirmed')
+        # Runout may leave the tail outside the ACE drive or already clear.
+        # Only park from an observed hub reference with a present slot.
         parked = not runout or (hub_reference and slot_present)
         if parked:
             # Native wait helper for the final bounded parking movement.
-            start(park, unit.retract_speed)
-            if (not unit._wait_for_feed_complete(slot, park, unit.retract_speed)
-                    or unit._last_move_error is not None):
-                raise ValueError('native park movement failed')
-            if state(stopped=True) != 'ready':
-                raise ValueError('park stop not confirmed')
-            moving = False
-            # Encoder tolerance is the position tolerance; keep a distinct
-            # mechanical slip check and the original motor command ceiling.
+            def park_sensor():
+                guard()
+                t, h = tool(), hub.state
+                if (any(type(v) not in (bool,int) or v not in (0,1) for v in (t,h))
+                        or t or h or unit._feed_assist_active or unit._rollback_assist_active):
+                    raise ValueError('park recovery path changed')
+                return False
+            if adaptive:
+                park_sensor()
+            park_baseline = row() if adaptive else last_confirmed_row if communication else None
+            if adaptive:
+                park_sensor()
             tolerance = 10 if park_only else 5
-            m, e = stopped_values(park, encoder_extra=tolerance)
-            if tool() or hub.state or e <= 0 or abs(e-park) > tolerance:
-                raise ValueError('park encoder position not confirmed')
-            if abs(m-e) > 20:
-                raise ValueError('park motor/encoder slip')
+            def park_leg(d, rate, baseline, encoder_limit):
+                nonlocal moving, last_confirmed_row
+                recovered = comm_leg('unwind_filament', d, rate, park_sensor,
+                                     baseline, encoder_limit, sensor_referenced=False)
+                if recovered is not None:
+                    hit, mm, ee, last_confirmed_row = recovered
+                    if hit or not 0 <= mm <= d+2 or not 0 <= ee <= encoder_limit or not (mm > 0 or ee > 0):
+                        raise ValueError('CC1 communication park measurement invalid')
+                    park_sensor()
+                    return mm, ee
+                if not unit._wait_for_feed_complete(slot,d,rate,
+                            SimpleNamespace(get_toolhead_pre_sensor_state=park_sensor)):
+                    _cc1_finish_after_wait(unit,ace,slot,'stop_unwind_filament',guard,
+                                           park_sensor,baseline,d,encoder_limit,allow_empty=runout)
+                if unit._last_move_error is not None:
+                    raise ValueError('native park movement failed')
+                if state(stopped=True) != 'ready':
+                    raise ValueError('park stop not confirmed')
+                moving = False
+                return stopped_values(d, encoder_extra=tolerance,
+                                      encoder_limit=encoder_limit, baseline=baseline)
+            if communication:
+                m, e = park_leg(park, unit.retract_speed, park_baseline, park+tolerance)
+            else:
+                start(park, unit.retract_speed)
+                if (not unit._wait_for_feed_complete(slot, park, unit.retract_speed, None)
+                        or unit._last_move_error is not None):
+                    raise ValueError('native park movement failed')
+                if state(stopped=True) != 'ready':
+                    raise ValueError('park stop not confirmed')
+                moving = False
+                m, e = stopped_values(park, encoder_extra=tolerance, baseline=park_baseline)
+            if adaptive:
+                if tool() or hub.state:
+                    raise ValueError('path occupied during parking')
+                if e > park + tolerance:
+                    raise ValueError('park encoder overtravel')
+                if e < park - tolerance:
+                    def park_correct(d, r):
+                        nonlocal moving
+                        park_sensor()
+                        before = last_confirmed_row
+                        rate = min(unit.retract_speed, unit.load_approach_speed)
+                        mm, ee = park_leg(d, rate, before, r+tolerance)
+                        park_sensor()
+                        return False, (d,mm,ee)
+                    ok, _ = _cc1_recovery(unit, park, [(park,m,e)], park_correct,
+                                            extra=300-handoff_recovery_used-recovery_used, tolerance=tolerance)
+                    if not ok:
+                        raise _CC1ManualParkError('Park position not reached within recovery budget. Check filament path.')
+            else:
+                if tool() or hub.state or e <= 0 or abs(e-park) > tolerance:
+                    raise ValueError('park encoder position not confirmed')
+                if abs(m-e) > 20:
+                    raise ValueError('park motor/encoder slip')
     finally:
         if moving and not stop_requested:
             stop()
@@ -1525,10 +3681,15 @@ def _adaptive_transport(unit, lane, extruder, limit, gcmd, *, park_only=False, c
         return m, e
     unit._log_delta('CC1 adaptive unwind complete')
     unit._set_hub_state(lane, False)
-    # Native Infinite Spool ejects next; do not advertise an empty slot as staged.
+    # Preserve the physical park reference; never advertise an empty slot as staged.
     lane.loaded_to_hub = (parked and slot_present) if runout else True
     unit.lane_tool_unloaded(lane, gcmd=gcmd)
     unit._hub_load_suppressed.add(lane.name)
+    context = getattr(unit, '_cc1_runout_context', None)
+    if runout and context is not None and context['lane'] is lane:
+        guard()
+        context['transport_done'] = True
+        context['parked'] = bool(lane.loaded_to_hub)
     return True
 
 
@@ -1539,6 +3700,7 @@ def bind_unload_preview(unit, search_mm=100):
     if unit.type != 'ACE2':
         raise ValueError('CC1 preview requires native ACE2')
     install_decoder(unit)
+    _cc1_bind_unload_assist(unit)
     original = unit.unit_unload_lane
     cold_scope = None
 
@@ -1566,9 +3728,13 @@ def bind_unload_preview(unit, search_mm=100):
         serial = ace._serial if ace else None
         try:
             heater = cold_scope[2] if cold_scope is not None and cold_scope[:2] == (lane, gcmd) else None
-            runout = _native_infinite_rollover(self, lane)
+            failure = getattr(self,'_cc1_unload_assist_failure',None)
+            self._cc1_unload_assist_failure = None
+            if failure is not None and failure[0] is lane:
+                raise ValueError('rollback assist start unconfirmed: '+str(failure[1]))
+            runout = _cc1_runout_unload(self, lane)
             if runout:
-                self.logger.info(f'CC1 infinite spool {lane.name}: preflight hub={getattr(lane.hub_obj, "state", None)!r} toolhead={lane.get_toolhead_pre_sensor_state()!r} tool_loaded={lane.tool_loaded!r} lane_loaded={extruder.lane_loaded!r}')
+                self.logger.info(f'CC1 runout {lane.name}: preflight hub={getattr(lane.hub_obj, "state", None)!r} toolhead={lane.get_toolhead_pre_sensor_state()!r} tool_loaded={lane.tool_loaded!r} lane_loaded={extruder.lane_loaded!r}')
             _preconditions(self, lane, extruder, search_mm, cold_heater=heater, runout=runout)
         except Exception as exc:
             return fail(lane, exc, gcmd, ace, serial)
@@ -1595,6 +3761,13 @@ def bind_unload_preview(unit, search_mm=100):
         try:
             return _adaptive_transport(self, lane, extruder, search_mm, gcmd, cold_heater=cold_scope[2] if cold_scope is not None and cold_scope[:2] == (lane, gcmd) else None)
         except Exception as exc:
+            if getattr(exc, 'manual_park', False):
+                mark = getattr(self, '_cc1_park_failure', None)
+                if mark is not None:
+                    try:
+                        mark(lane, exc, ace, serial)
+                    except Exception as mark_exc:
+                        self.logger.warning('CC1 manual recovery context not captured: '+str(mark_exc))
             if slot is not None:
                 # Native watchdog/reconcile consult this set. A later confirmed
                 # load already uses explicit=True and re-enables normal assist.
@@ -1653,7 +3826,7 @@ def bind_unload_preview(unit, search_mm=100):
 # CC1 load adaptation: home on the external hub, then bounded Bowden feed.
 # Uses native feed waiter, gear push, assist and outer state management.
 # No native source file changes. Offline preview only.
-def _home_hub(unit, lane, overshoot):
+def _home_hub(unit, lane, overshoot, *, adaptive=False):
     hub, ace = lane.hub_obj, unit._ace
     tool = lane.get_toolhead_pre_sensor_state
     if (not hub or not hub.switch_pin or hub.is_virtual_pin() or hub.state or tool()
@@ -1705,15 +3878,49 @@ def _home_hub(unit, lane, overshoot):
         except (KeyError, TypeError, IndexError):
             return None
 
-    def feed(length):
+    last_row = None
+
+    def feed(length, *, correction=False, remaining=None):
+        nonlocal last_row
         check_idle()
         if reached():
             raise ValueError('path changed before hub feed')
-        ace.feed_filament(slot, length, speed)
+        before = last_row
+        if correction and before is None:
+            raise ValueError('CC1 hub correction lacks baseline')
+        rate = speed if not correction else unit.load_approach_speed
+        if adaptive:
+            if before is None:
+                before = row()
+            check_idle()
+            def comm_path():
+                guard()
+                t, h = tool(), hub.state
+                if (type(t) not in (bool,int) or t != 0
+                        or type(h) not in (bool,int) or h not in (0,1)):
+                    raise ValueError('CC1 hub communication path changed')
+                return h
+            recovered = _cc1_free_ack(unit, slot, 'feed_filament', length, rate,
+                                      guard, comm_path, before,
+                                      encoder_limit=(distance if remaining is None else remaining)+10)
+            if recovered is not None:
+                hit, m, e, last_row = recovered
+                if hit:
+                    return True, None
+                if not _cc1_encoder_progress_valid(length, m, e):
+                    raise ValueError('CC1 hub communication incomplete movement')
+                return False, (length, m, e)
+        else:
+            ace.feed_filament(slot, length, rate)
         guard()
         sensor = SimpleNamespace(get_toolhead_pre_sensor_state=reached)
-        done = unit._wait_for_feed_complete(slot, length, speed, sensor)
+        done = unit._wait_for_feed_complete(slot, length,
+                    speed if not correction else unit.load_approach_speed, sensor)
         guard()
+        if not done and adaptive and unit._last_move_error is None and not tool():
+            _cc1_finish_after_wait(unit,ace,slot,'stop_feed_filament',guard,
+                comm_path,before,length,(distance if remaining is None else remaining)+10)
+            done = True
         if not done or unit._last_move_error is not None or tool():
             raise ValueError('hub feed not confirmed')
         check_idle()
@@ -1726,12 +3933,15 @@ def _home_hub(unit, lane, overshoot):
             raise ValueError('hub homing sensor state changed after stop')
         if hit:
             return True, None
-        if first is not None and first == second:
+        if first is not None and first == second and (not correction or first != before):
             try:
                 m, e = abs(first['length']), first['decoder']
                 # The physical search envelope is independent of a correction motor request.
-                if (math.isfinite(m) and math.isfinite(e) and 0 < m <= length + 10
-                        and abs(m - length) <= 10 and 0 <= e <= distance + 10):
+                if (math.isfinite(m) and math.isfinite(e)
+                        and (_cc1_encoder_progress_valid(length,m,e) if adaptive
+                             else 0 < m <= length+10 and abs(m-length)<=10)
+                        and 0 <= e <= (distance if remaining is None else remaining) + 10):
+                    last_row = first
                     return False, (length, m, e)
             except (KeyError, TypeError, ValueError):
                 pass
@@ -1743,11 +3953,19 @@ def _home_hub(unit, lane, overshoot):
         hit, sample = feed(distance)
         if hit:
             return
-        correction = load_slip_distance([sample])
-        if correction:
-            hit, _ = feed(correction)
+        if adaptive:
+            hit, _ = _cc1_recovery(unit, distance, [sample],
+                                   lambda d, r: feed(d, correction=True, remaining=r))
             if hit:
                 return
+            if getattr(unit, '_cc1_normal_load', lambda lane: False)(lane):
+                _cc1_note_load_failure(unit, lane, 'hub', 'Hub sensor not reached within bounded feed')
+        else:
+            correction = load_slip_distance([sample])
+            if correction:
+                hit, _ = feed(correction)
+                if hit:
+                    return
         raise ValueError('hub sensor not reached within bounded CC1 feed')
     except Exception:
         # No retry or blind retract. Do not send a stop to another connection.
@@ -1790,9 +4008,12 @@ def _feed_bowden(unit, lane, reserve, *, measurement_limit=None):
         guard()
         return tool()
 
-    def row():
+    def row(*, retry=True):
         guard()
-        result = _status_read(unit, ace, guard, encoder=True)
+        # Normal reads retain existing timeout handling. Settling gets one
+        # extra request only; never retry the motor command or this read.
+        result = (_status_read(unit, ace, guard, encoder=True) if retry else
+                  ace.send_command('get_feed_info', timeout=2.))
         guard()
         _remember_encoder_sample(unit, ace, serial, result)
         try:
@@ -1800,15 +4021,36 @@ def _feed_bowden(unit, lane, reserve, *, measurement_limit=None):
         except (KeyError, TypeError, IndexError):
             return None
 
+    previous = None
+
     def feed(distance, speed, encoder_limit):
+        nonlocal previous
         idle()
         if sensor():
             raise ValueError('toolhead sensor changed before feed')
         try:
-            ace.feed_filament(slot, distance, speed)
+            if measurement_limit is None and previous is None:
+                previous = row()
+                if previous is None or sensor():
+                    raise ValueError('Bowden baseline unavailable or path changed')
+            if measurement_limit is None:
+                recovered = _cc1_free_ack(unit, slot, 'feed_filament', distance, speed,
+                                          guard, sensor, previous, encoder_limit=encoder_limit)
+                if recovered is not None:
+                    hit, m, e, previous = recovered
+                    if hit:
+                        return True, None
+                    if not _cc1_encoder_progress_valid(distance,m,e):
+                        raise ValueError('CC1 Bowden communication incomplete movement')
+                    return False, (distance, m, e)
+            else:
+                ace.feed_filament(slot, distance, speed)
             if not unit._wait_for_feed_complete(slot, distance, speed,
                     SimpleNamespace(get_toolhead_pre_sensor_state=sensor)):
-                raise ValueError('Bowden feed not confirmed')
+                if measurement_limit is not None:
+                    raise ValueError('Bowden feed not confirmed')
+                _cc1_finish_after_wait(unit,ace,slot,'stop_feed_filament',guard,
+                                       sensor,previous,distance,encoder_limit)
             if unit._last_move_error is not None:
                 raise ValueError('native ACE2 feed error')
             idle()
@@ -1816,20 +4058,59 @@ def _feed_bowden(unit, lane, reserve, *, measurement_limit=None):
             first = row()
             reactor.pause(reactor.monotonic() + .1)
             second = row()
+            # Only an exhausted normal Bowden phase may use this one-shot
+            # settling check. Both original rows must already be plausible.
+            # Changed motor counters or invalid travel are not settling.
+            def plausible(r):
+                return (r is not None and _cc1_encoder_progress_valid(distance,abs(r['length']),r['decoder'])
+                        and 0 < r['decoder'] <= encoder_limit)
+
+            settled_retry = (measurement_limit is None and not reached
+                             and first != second and plausible(first)
+                             and plausible(second)
+                             and first['steps'] == second['steps']
+                             and first['length'] == second['length'])
+            if settled_retry:
+                # Confirm stationary before waiting. Do not send another feed.
+                idle()
+                if sensor() != reached or unit._last_move_error is not None:
+                    raise ValueError('Bowden state changed before settling check')
+                reactor.pause(reactor.monotonic() + .5)
+                if sensor() != reached or unit._last_move_error is not None:
+                    raise ValueError('Bowden state changed during settling check')
+                first, second = second, row(retry=False)
             idle()
-            if sensor() != reached:
-                raise ValueError('toolhead sensor changed after feed')
+            current = sensor()
+            if current != reached:
+                if measurement_limit is not None:
+                    raise ValueError('toolhead sensor changed after feed')
+                reached = _cc1_settle_bowden_sensor(unit, ace, slot, guard, sensor,
+                    reached, current, first, second, previous, distance, encoder_limit)
+            if settled_retry:
+                if unit._last_move_error is not None:
+                    raise ValueError('native ACE2 feed error during settling check')
+                if first == second:
+                    unit.logger.info(f"CC1 Bowden encoder settled: slot {slot}, "
+                                     f"motor={first['length']}, encoder={first['decoder']}")
             sample = None
             if first is not None and first == second:
                 m, e = abs(first['length']), first['decoder']
                 if (math.isfinite(m) and math.isfinite(e) and
-                        0 < m <= distance + 10 and 0 <= e <= encoder_limit):
+                        (_cc1_encoder_progress_valid(distance,m,e) if measurement_limit is None
+                         else 0 < m <= distance+10) and 0 <= e <= encoder_limit):
                     sample = (distance, m, e)
             # A stopped positive counter is only from the acknowledged current
             # movement; an exhausted move must have plausible motor completion
             # before another command. Motor travel is a safety check only.
-            if not reached and (sample is None or sample[2] <= 0 or abs(sample[1] - distance) > 10):
-                raise ValueError('unconfirmed exhausted Bowden feed')
+            if not reached:
+                if (sample is None
+                        or (measurement_limit is not None and
+                            (sample[2] <= 0 or abs(sample[1]-distance)>10))
+                        or (measurement_limit is None and first == previous)):
+                    raise ValueError('unconfirmed exhausted Bowden feed')
+                if unit._last_move_error is not None:
+                    raise ValueError('native ACE2 feed error at completion')
+                previous = first
             return reached, sample
         except Exception:
             if unit._ace is ace and ace.connected and ace._serial is serial:
@@ -1854,11 +4135,25 @@ def _feed_bowden(unit, lane, reserve, *, measurement_limit=None):
         if reached:
             return
         samples.append(sample)
-    delta = load_slip_distance(samples, target=target)
-    if delta:
-        reached, _ = feed(delta, unit.load_approach_speed, delta + 10)
+    def relief():
+        nonlocal previous
+        e = _cc1_relief_move(unit, lane, slot, reverse=True, guard=guard)
+        previous = None  # force a fresh baseline after opposite movement
+        return e
+
+    normal_load = getattr(unit, '_cc1_normal_load', lambda lane: False)
+    if normal_load(lane):
+        reached, _, reason = _cc1_bowden_recovery(unit, target, samples,
+            lambda d, r, slow: feed(d, min(25, unit.load_approach_speed) if slow else unit.load_approach_speed,
+                                    r + 10), relief)
         if reached:
             return
+        _cc1_note_load_failure(unit, lane, 'bowden', reason)
+        raise ValueError('CC1 Bowden: '+reason+'. Check filament path.')
+    reached, _ = _cc1_recovery(unit, target, samples,
+        lambda d, r: feed(d, unit.load_approach_speed, r + 10), relief=relief)
+    if reached:
+        return
     raise ValueError('toolhead sensor not reached within bounded CC1 feed')
 
 
@@ -1876,6 +4171,116 @@ def _advance_cc1_tool_stn(unit, lane, extruder, slot, tool_stn):
     ace = unit._ace
     serial = ace._serial if ace is not None else None
 
+    # Only replace the native short-move exception path. Longer configured
+    # pushes retain the original waiter and its original completion checks.
+    short = bool(push and push / min(rate, ACE2_MAX_SPEED) <= 2.0)
+    reactor = unit.afc.reactor
+    watch = None
+    from extras.AFC_ACE2 import ACETimeoutError
+
+    def classify(status):
+        """Strict idle, target-only feeding, or verified non-idle transition."""
+        if not isinstance(status, dict):
+            raise ValueError('invalid gear push CMD6')
+        slots = status.get('slots')
+        if (not isinstance(slots, list) or len(slots) != 4
+                or any(not isinstance(r, dict) for r in slots)):
+            raise ValueError('invalid gear push CMD6 slots')
+        for i, r in enumerate(slots):
+            for k in ('status', 'slot_status'):
+                v = r.get(k)
+                if isinstance(v, str) and v.endswith('_error'):
+                    raise ValueError(f'gear push firmware error slot {i}: {v}')
+            if (r.get('index') != i or r.get('status') not in ('ready', 'empty')
+                    or (i == slot and r.get('status') != 'ready')
+                    or r.get('slot_status') not in (('ready', 'feeding') if i == slot else ('ready',))):
+                raise ValueError('unexpected gear push slot state')
+        if status.get('feed_assist_count') != 0:
+            raise ValueError('unexpected gear push firmware assist')
+        if (status.get('status') == 'ready' and slots[slot]['slot_status'] == 'ready'
+                and status.get(EJECT_STATUS_KEY) is True):
+            return 'idle'
+        if status.get('status') == 'busy' and slots[slot]['slot_status'] == 'feeding':
+            return 'feeding'
+        # Observed on ACE2 after a short feed: the native mapping is READY,
+        # but the strictly decoded raw global work field is BUSY (08 02).
+        # All slots must be stationary and the raw live-status flag verified.
+        # Do not turn this into idle, even if the native mapping says ready.
+        diag = status.get(INITIAL_DIAG_KEY)
+        if (status.get('status') in ('ready', 'busy')
+                and slots[slot]['slot_status'] == 'ready'
+                and status.get(EJECT_STATUS_KEY) is not True
+                and status.get(EJECT_LIVE_KEY) is True
+                and isinstance(diag, str)
+                and diag.startswith('CMD6 busy or assist not confirmed stopped; CMD6=0802')):
+            return 'transition'
+        raise ValueError('unverified gear push CMD6 state')
+
+    def observe(response):
+        # Called before native routing consumes pending/async request IDs.
+        # Scope to this transport and to requests issued after the baseline.
+        # The bounded sequence window also handles the 16-bit wire ID wrap.
+        if (not isinstance(response, dict) or response.get('_cmd') != 6
+                or unit._ace is not ace or ace._serial is not serial):
+            return
+        rid = response.get('id')
+        if type(rid) is not int or not 0 <= rid <= 0xffff:
+            return
+        span = ace._next_request_id - watch['start']
+        ordinal = (rid - watch['start']) & 0xffff
+        if not 0 <= ordinal < span < 32768:
+            return
+        pending = rid in ace._pending
+        matched = (ace._pending_cmd.get(rid) == 6 if pending else
+                   rid in ace._async_ids and ace._quiet_request_methods.get(rid) == 'get_status')
+        if not matched:
+            # An expired/unmatched current-window reply cannot prove readiness.
+            # A reported error is still a reason not to continue a move.
+            if response.get('code') != 0 or any(
+                    isinstance(r, dict) and any(isinstance(r.get(k), str)
+                    and r[k].endswith('_error') for k in ('status', 'slot_status'))
+                    for r in (response.get('result') or {}).get('slots', [])):
+                watch['error'] = watch['error'] or 'late gear push status error'
+            return
+        if response.get('code') != 0:
+            raise ValueError('gear push CMD6 rejected')
+        state = classify(response.get('result'))
+        if ordinal > watch['ordinal']:
+            if watch['settled'] and state != 'idle':
+                raise ValueError('gear push motion resumed after idle')
+            watch['ordinal'], watch['state'] = ordinal, state
+            if state == 'feeding':
+                watch['feeding_ordinal'] = ordinal
+            if state == 'transition':
+                watch['transitions'] += 1
+
+    def extend_read_deadline():
+        if watch is not None:
+            now = reactor.monotonic()
+            watch['deadline'] = min(watch['hard_deadline'],max(watch['deadline'],now+sum(_CC1_ACK_TIMEOUTS)+3.))
+    def read_status(*,encoder=False):
+        return _status_read(unit,ace,guard,encoder=encoder,on_timeout=extend_read_deadline)
+
+    def wait_short_idle():
+        # One live status in the normal case. If the ACE is still moving,
+        # wait on existing heartbeat replies (reactor pauses send no requests).
+        while True:
+            state = classify(read_status())
+            guard()
+            if state == 'idle' and watch['state'] == 'idle':
+                watch['settled'] = True
+                if watch['transitions']:
+                    unit.logger.info(f"CC1 gear push: {watch['transitions']} CMD6 transition(s); fresh idle confirmed")
+                return
+            # No extra polling loop. A subsequent matched idle heartbeat
+            # (or newer matched status) wakes the loop for a fresh read.
+            # If a newer idle reply already raced the direct read, wait for
+            # another one rather than issuing a burst of immediate queries.
+            minimum = watch['ordinal'] if watch['state'] == 'idle' else -1
+            while watch['state'] != 'idle' or watch['ordinal'] <= minimum:
+                guard()
+                reactor.pause(min(watch['deadline'], reactor.monotonic() + .1))
+
     def guard(allow_assist=False):
         if (ace is None or serial is None or unit._ace is not ace or not ace.connected
                 or ace._serial is not serial or unit.printer.is_shutdown()
@@ -1884,23 +4289,104 @@ def _advance_cc1_tool_stn(unit, lane, extruder, slot, tool_stn):
         if (set(unit._feed_assist_active) - ({slot} if allow_assist else set())
                 or unit._rollback_assist_active):
             raise ValueError('explicit gear push requires inactive assist')
+        if watch is not None:
+            if watch['error'] is not None:
+                raise ValueError(watch['error'])
+            if unit._last_move_error is not None:
+                raise ValueError('native ACE2 gear push error')
+            if reactor.monotonic() >= watch['deadline']:
+                raise ValueError('gear push completion timeout')
 
     def idle():
         guard()
-        status = _status_read(unit, ace, guard)
+        status = read_status()
         guard()
         slots = status.get('slots', [])
         if (len(slots) != 4 or status.get('status') != 'ready'
                 or slots[slot].get('status') != 'ready'
                 or any(r.get('slot_status') != 'ready' or r.get('status') not in ('ready', 'empty') for r in slots)):
             raise ValueError('ACE2 not idle or target filament absent at gear push')
+        if short and classify(status) != 'idle':
+            raise ValueError('gear push idle not verified')
 
     def row():
         guard()
-        result = _status_read(unit, ace, guard, encoder=True)
+        result = read_status(encoder=True)
         guard()
         _remember_encoder_sample(unit, ace, serial, result)
-        return result[FEED_INFO_KEY][slot]
+        rows = result[FEED_INFO_KEY]
+        if short and not _valid_encoder_rows(rows):
+            raise ValueError('invalid gear push CMD76')
+        return dict(rows[slot]) if short else rows[slot]
+
+    def start_short_push(baseline):
+        # Short moves use the same ACK timeout sequence as free transport.
+        # Do not issue E until an ACE start has been positively acknowledged.
+        recovery_deadline = None
+        for attempt, timeout in enumerate(_CC1_ACK_TIMEOUTS):
+            guard()
+            if attempt and not unit._operation_active:
+                raise ValueError('gear push operation ownership lost')
+            request_id = ace._next_request_id & 0xffff
+            try:
+                ace.send_command('feed_filament',
+                    {'index': slot, 'length': push, 'speed': rate}, timeout=timeout)
+            except ACETimeoutError:
+                # No extruder move has been queued. STOP on the original
+                # connection before examining the last per-command counters.
+                watch['retired_start_ids'].add(request_id)
+                if recovery_deadline is None:
+                    recovery_deadline = reactor.monotonic() + 60.
+                watch['deadline'] = min(watch['hard_deadline'],recovery_deadline)
+                guard()
+                unit.logger.debug(f'CC1 gear push start ACK timeout={timeout:g}s; '
+                                  'STOP and measure before retry', only_debug=True)
+                # A confirmed STOP is an ordering boundary. A lost STOP ACK
+                # is recoverable only after two fresh verified idle states.
+                _cc1_stop_verified(unit,ace,slot,'stop_feed_filament',guard,
+                    lambda: classify(read_status()) == 'idle')
+                wait_short_idle()
+                first = row()
+                reactor.pause(reactor.monotonic() + .1)
+                second = row()
+                idle()
+                guard()
+                if not unit._operation_active:
+                    raise ValueError('gear push operation ownership lost')
+                # An unchanged row is not generally evidence of no motion.
+                # The old encoder distance must be impossible for this short
+                # command (including the existing +2 mm encoder tolerance).
+                # E.g. 820 mm before/after an 8 mm start timeout. Motion or
+                # a late ACK, even with repeated counters, forbids replay.
+                if (first != baseline or second != baseline
+                        or not (baseline['decoder'] > push+2 or baseline['decoder'] < 0
+                                or baseline['length'] > push+1)
+                        or watch['feeding_ordinal'] >= 0
+                        or watch['state'] != 'idle' or not watch['settled']):
+                    raise ValueError('gear push ACK lost; ACE-only motion or ambiguous '
+                                     f'position (before encoder={baseline["decoder"]}, '
+                                     f'after motor={second["length"]}, '
+                                     f'encoder={second["decoder"]}); no automatic replay')
+                if attempt + 1 == len(_CC1_ACK_TIMEOUTS):
+                    raise ValueError('gear push start ACK retries exhausted')
+                unit.logger.debug(f'CC1 gear push: no new transport confirmed; '
+                                  f'retry {attempt+2}/{len(_CC1_ACK_TIMEOUTS)}, '
+                                  f'ACK timeout={_CC1_ACK_TIMEOUTS[attempt+1]:g}s',
+                                  only_debug=True)
+                # Same baseline, fresh request window. Keep expired start IDs
+                # to reject delayed replies even during a subsequent attempt.
+                watch.update(start=ace._next_request_id, ordinal=-1,
+                             state=None, settled=False, transitions=0,
+                             feeding_ordinal=-1)
+            else:
+                guard()
+                if recovery_deadline is not None:
+                    if not unit._operation_active:
+                        raise ValueError('gear push operation ownership lost')
+                    unit.logger.debug(f'CC1 gear push start recovered after {attempt+1} attempts',
+                                      only_debug=True)
+                return
+        raise ValueError('gear push start ACK retries exhausted')
 
     guard()
     if push:
@@ -1911,30 +4397,97 @@ def _advance_cc1_tool_stn(unit, lane, extruder, slot, tool_stn):
     lane.activate_toolhead_extruder()
     if push:
         guard()
+        attempted = False
         try:
-            # Start ACE first, as in 2.8.27. A refused start must not queue E.
-            ace.feed_filament(slot, push, rate)
-            guard()
-            # Native ACK first, then E without a blocking status read.
-            unit.afc.move_e_pos(push, rate, 'CC1 gear push', wait_tool=True)
-            guard()
-            if not unit._wait_for_feed_complete(slot, push, rate) or unit._last_move_error is not None:
-                raise ValueError('gear push not confirmed by native waiter')
-            idle()
-            first = row()
-            reactor = unit.afc.reactor
-            reactor.pause(reactor.monotonic() + .1)
-            second = row()
-            idle()
-            # Encoder position is decisive after a confirmed short movement.
-            # No additional ACE motion if the synchronised push is too short.
-            m, measured = first['length'], first['decoder']
-            if (first != second or measured <= 0 or abs(measured - push) > 1):
-                raise ValueError('gear push encoder travel unconfirmed')
-            if not 0 < m <= push + 1 or abs(m-measured) > 2:
-                raise ValueError('gear push motor safety/slip limit')
+            if short:
+                baseline = row()
+                # Retain exact instance attribute semantics on restoration.
+                original_handler = ace._handle_response
+                had_instance_handler = '_handle_response' in vars(ace)
+                instance_handler = vars(ace).get('_handle_response')
+                # No status request is made between the ACK and the E move.
+                unit._last_move_error = None
+                watch = dict(start=ace._next_request_id, ordinal=-1,
+                             state=None, error=None, settled=False, transitions=0,
+                             feeding_ordinal=-1, retired_start_ids=set(),
+                             deadline=reactor.monotonic() + 15.0 + 1.5 * push / rate,
+                             hard_deadline=reactor.monotonic() + 75.0 + 1.5 * push / rate)
+
+                def monitored_response(response):
+                    try:
+                        if watch is not None and watch['error'] is None:
+                            # A late reply for an expired start is evidence
+                            # against treating that attempt as never executed.
+                            if (isinstance(response, dict) and response.get('_cmd') == 8
+                                    and response.get('id') in watch['retired_start_ids']):
+                                raise ValueError('late gear push start reply after timeout')
+                            observe(response)
+                    except Exception as exc:
+                        # Never interrupt native response dispatch. Latch and
+                        # reject outside the serial receive callback.
+                        watch['error'] = 'gear push status observation: ' + str(exc)
+                    return original_handler(response)
+
+                ace._handle_response = monitored_response
+            try:
+                # Start ACE first, as in 2.8.27. A refused start must not queue E.
+                attempted = True
+                if not short:
+                    ace.feed_filament(slot, push, rate)
+                else:
+                    start_short_push(baseline)
+                guard()
+                # Native ACK first, then E without a blocking status read.
+                unit.afc.move_e_pos(push, rate, 'CC1 gear push', wait_tool=True)
+                guard()
+                if short:
+                    wait_short_idle()
+                else:
+                    if not unit._wait_for_feed_complete(slot, push, rate) or unit._last_move_error is not None:
+                        raise ValueError('gear push not confirmed by native waiter')
+                    idle()
+                first = row()
+                reactor.pause(reactor.monotonic() + .1)
+                second = row()
+                idle()
+                # The encoder establishes travel; the motor is a diagnostic
+                # and an upper safety ceiling. Repeated full rows require
+                # independent ordered target-motion/idle evidence already seen
+                # by the existing monitor, not another request or motor push.
+                if short:
+                    observed = (watch['feeding_ordinal'] >= 0
+                                and watch['ordinal'] > watch['feeding_ordinal']
+                                and watch['state'] == 'idle' and watch['settled'])
+                    if not observed and (first == baseline or second == baseline):
+                        raise ValueError('gear push encoder freshness ambiguous')
+                # Both stopped samples must independently be plausible. Allow
+                # one mm encoder quantization/settling; use the latest sample.
+                # Never credit a zero/negative or out-of-range encoder reading.
+                for r in (first, second):
+                    m, e = r['length'], r['decoder']
+                    if not (math.isfinite(e) and e > 0 and abs(e-push) <= 2):
+                        raise ValueError('gear push encoder travel unconfirmed')
+                    if not (math.isfinite(m) and 0 <= m <= push+1):
+                        raise ValueError('gear push motor safety limit')
+                if ((not short and first != second)
+                        or abs(first['decoder']-second['decoder']) > 1):
+                    raise ValueError('gear push encoder travel unconfirmed')
+                m, measured = second['length'], second['decoder']
+                if m != measured or first != second:
+                    unit.logger.debug(f'CC1 gear push encoder accepted: motor={m}, '
+                                      f'encoder={measured}, request={push}')
+                if short:
+                    unit.logger.debug(f'CC1 gear push direct confirmation: slot {slot}, '
+                                      f'motor={m}, encoder={measured}')
+            finally:
+                if watch is not None:
+                    watch = None
+                    if had_instance_handler:
+                        ace._handle_response = instance_handler
+                    else:
+                        del ace._handle_response
         except Exception:
-            if unit._ace is ace and ace.connected and ace._serial is serial:
+            if attempted and unit._ace is ace and ace.connected and ace._serial is serial:
                 unit._stop_feed_at_sensor(slot)
             raise
     remaining = tool_stn - measured
@@ -1944,7 +4497,7 @@ def _advance_cc1_tool_stn(unit, lane, extruder, slot, tool_stn):
         # The finite synchronous push is finished. Native assist now supports
         # the remaining extruder travel, as in Hybrid 2.8.27.
         if assist_requested:
-            unit._start_feed_assist(slot, explicit=True)
+            _cc1_start_load_assist(unit,lane,slot,lambda: guard(allow_assist=True))
         guard(allow_assist=assist_requested)
         if remaining > 0:
             unit.afc.move_e_pos(remaining, speed, 'tool stn', wait_tool=True)
@@ -1975,26 +4528,39 @@ def bind_load_preview(unit, overshoot=300., reserve=50.):
                           reserve, self.feed_speed, self.load_approach_speed)
             ace = self._ace
             serial = ace._serial if ace is not None else None
-            _home_hub(self, lane, overshoot)
-            if self._ace is not ace or not ace.connected or ace._serial is not serial:
-                raise ValueError('ACE2 connection changed after hub homing')
+            slot=self._get_slot(lane.name)
+            def boundary(hub_occupied,tool_occupied):
+                if (self.printer.is_shutdown() or not self._operation_active
+                        or type(lane.hub_obj.state) not in (bool,int) or lane.hub_obj.state != hub_occupied
+                        or type(lane.get_toolhead_pre_sensor_state()) not in (bool,int)
+                        or lane.get_toolhead_pre_sensor_state()!=tool_occupied
+                        or self._feed_assist_active or self._rollback_assist_active):
+                    raise ValueError('CC1 stationary load boundary changed')
+            if not _encoder_connection(self,ace,serial):
+                serial=_cc1_boundary_connection(self,ace,serial,lambda:boundary(False,False),slot)
+            _home_hub(self, lane, overshoot, adaptive=True)
+            if not _encoder_connection(self,ace,serial):
+                serial=_cc1_boundary_connection(self,ace,serial,lambda:boundary(True,False),slot)
             self._hub_load_suppressed.discard(lane.name)
             buffer_obj = lane.buffer_obj
             if buffer_obj is not None and hasattr(buffer_obj, 'enable_advance_latch'):
                 buffer_obj.enable_advance_latch()
             _feed_bowden(self, lane, reserve)
+            serial=ace._serial  # completed Bowden phase used its own live baseline
             lane.loaded_to_hub = True
             self._set_hub_state(lane, True)
             slot = self._get_slot(lane.name)
             gate = getattr(self, "_cc1_preheat_gate", None)
             if gate is not None:
                 gate(lane, extruder, gcmd)
+            if not _encoder_connection(self,ace,serial):
+                serial=_cc1_boundary_connection(self,ace,serial,lambda:boundary(True,True),slot)
             tool_stn = extruder.tool_stn or 0
             if tool_stn > 0 and not load_to_gears:
                 _advance_cc1_tool_stn(self, lane, extruder, slot, tool_stn)
                 self._log_delta('ACE load: tool_stn to nozzle')
             elif self._use_feed_assist(lane):
-                self._start_feed_assist(slot, explicit=True)
+                _cc1_start_load_assist(self,lane,slot,lambda: None)
             self._log_delta('ACE load transport complete')
             return True
         except Exception as exc:
@@ -2246,7 +4812,7 @@ def _slot_operation_path(unit, ace, serial, loaded=None, *, runout_lane=None):
             or unit.printer.is_shutdown() or afc.current != loaded
             or (afc.error_state and not afc.function.is_paused())
             or (afc.in_toolchange and not (runout_lane is not None and loaded is None
-                and _native_infinite_rollover(unit, runout_lane))) or afc.get_bypass_state()
+                and _cc1_runout_unload(unit, runout_lane))) or afc.get_bypass_state()
             or set(unit._feed_assist_active) - allowed or unit._rollback_assist_active):
         raise ValueError('independent slot requires unchanged shared path and no competing transport')
     if any(not l.hub_obj or not l.hub_obj.switch_pin or l.hub_obj.is_virtual_pin()
@@ -2265,7 +4831,7 @@ def _eject_check_path(unit, ace, serial, loaded=None, *, lane=None):
     # Match the PUBLIC native cmd_LANE_UNLOAD guard. A normal paused print
     # is not "printing" according to AFC_functions.is_printing().
     if unit.afc.function.is_printing() and not (lane is not None and loaded is None
-            and _native_infinite_rollover(unit, lane)):
+            and _cc1_runout_unload(unit, lane)):
         raise ValueError('Cannot eject lane while printer is printing')
     _slot_operation_path(unit, ace, serial, loaded, runout_lane=lane)
 
@@ -2788,13 +5354,13 @@ def _eject_check_firmware_error(unit, slot, status, move_start):
 def _eject_sensor_read(unit, ace, guard):
     from extras.AFC_ACE2 import ACETimeoutError
     reactor = unit.afc.reactor
-    for attempt in range(3):
+    for attempt, timeout in enumerate(_CC1_ACK_TIMEOUTS):
         guard()
         try:
-            result = ace.send_command('get_sensor_state', timeout=2.)
+            result = ace.send_command('get_sensor_state', timeout=timeout)
         except ACETimeoutError:
             guard()
-            if attempt == 2:
+            if attempt == len(_CC1_ACK_TIMEOUTS)-1:
                 raise
             reactor.pause(reactor.monotonic() + .5)
         else:
@@ -2843,9 +5409,15 @@ def verify_eject_release(unit, lane, ace, serial, loaded=None):
     """
     reactor = unit.afc.reactor
     deadline = reactor.monotonic() + 2.
+    hard_deadline=deadline+60.
     clear = 0
     while reactor.monotonic() < deadline:
+        began=reactor.monotonic()
         sample = eject_release_sample(unit, lane, ace, serial, loaded)
+        elapsed=reactor.monotonic()-began
+        # Only delayed successful reads extend the local observation window.
+        if elapsed>=2.:
+            deadline=min(hard_deadline,deadline+elapsed)
         if reactor.monotonic() >= deadline:
             break
         clear = clear + 1 if sample == 'clear' else 0
@@ -2866,7 +5438,7 @@ def eject_plan(lane, unit):
             math.isfinite(speed) and speed >= 1) or lane.tool_loaded:
         raise ValueError('invalid eject geometry, speed or loaded target')
     native_length = unit._get_eject_length(lane)
-    if _native_infinite_rollover(unit, lane) and not lane.loaded_to_hub:
+    if _cc1_runout_unload(unit, lane) and not lane.loaded_to_hub:
         # No proven park reference. Cover the full native loaded path plus
         # the configured eject buffer, rather than the staged/initial length.
         native_length = unit._get_unload_length(lane) + unit.eject_buffer
@@ -2914,13 +5486,15 @@ def eject_transport_preview(unit, lane, length, speed, deadline, *, loaded=None)
     # The preceding adaptive unload has already verified the physical path
     # and encoder motion. Keep the final stopped CMD6/73 checks unchanged.
     if before != 'occupied' and not (before == 'clear' and loaded is None
-            and _native_infinite_rollover(unit, lane)):
+            and _cc1_runout_unload(unit, lane)):
         raise ValueError('eject requires occupied target before motion')
     if now() >= deadline:
         raise ValueError('eject time budget exhausted')
     unit._last_move_error = None
     sent = now()
+    from extras.AFC_ACE2 import ACETimeoutError
     error = None
+    waiter_failed = False
     try:
         # Same command as native AFC; no artificial 0.5 s ACK ceiling.
         ace.unwind_filament(slot, length, speed)
@@ -2935,6 +5509,7 @@ def eject_transport_preview(unit, lane, length, speed, deadline, *, loaded=None)
             return False
         if not unit._wait_for_feed_complete(slot, length, speed,
                 SimpleNamespace(get_toolhead_pre_sensor_state=path_guard)):
+            waiter_failed = True
             raise ValueError('native eject movement not confirmed')
         guard()
         _eject_check_firmware_error(unit, slot, None, sent)
@@ -2950,28 +5525,37 @@ def eject_transport_preview(unit, lane, length, speed, deadline, *, loaded=None)
         connected()
         try:
             status = _status_read(unit, ace, connected)
-        except Exception as exc:
-            raise ValueError('eject STOP not confirmed; inspect path manually') from exc
-        if now() >= until:
+        except ACETimeoutError:
             break
         count = count + 1 if _stationary_target(status, slot, unit._get_slot(loaded) if loaded is not None else None) else 0
         if count >= 2:
             break
         reactor.pause(now() + .5)
     if count < 2:
-        raise ValueError('eject STOP not confirmed; inspect path manually') from error
-    if error is not None:
+        _cc1_stop_verified(unit,ace,slot,'stop_unwind_filament',connected,
+            lambda: _cc1_stationary_read(unit,ace,slot,connected,
+                other=unit._get_slot(loaded) if loaded is not None else None, allow_empty=True))
+    recoverable = isinstance(error,ACETimeoutError) or waiter_failed
+    if error is not None and not recoverable:
         raise error
     # At rest only: confirm sensor state (including other loaded lane) before
     # success or the manual-removal prompt. A timeout is not a clear sensor.
     until = now() + 10.
+    hard_until=until+60.
     last = None
     count = 0
     while now() < until:
+        started_read=now()
         outcome = eject_release_sample(unit, lane, ace, serial, loaded, move_start=sent)
+        # Read retry time must not consume the local sensor settling window.
+        until = min(hard_until,until+max(0.,now()-started_read-4.))
         count = count + 1 if outcome == last and outcome in ('clear','occupied') else 1
         last = outcome
-        if count >= 2 and outcome in ('clear','occupied') and now() < until:
+        if count >= 2 and outcome in ('clear','occupied'):
+            if error is not None:
+                if before != 'occupied' or outcome != 'clear':
+                    raise error
+                unit.logger.debug('CC1 communication: eject release confirmed after missing reply', only_debug=True)
             return outcome, sent
         reactor.pause(now()+.5)
     raise ValueError('eject stopped sensor state unconfirmed')
@@ -3035,7 +5619,7 @@ def eject_single_preview(unit, lane, gcmd):
     afc = unit.afc
     loaded = afc.current
     ace = unit._ace
-    rollover = loaded is None and _native_infinite_rollover(unit, lane)
+    rollover = loaded is None and _cc1_runout_unload(unit, lane)
     if (unit.type != 'ACE2' or lane.name not in unit.lanes
             or unit.lanes[lane.name] is not lane or lane.tool_loaded or lane.name == loaded
             or set(unit.lanes) != set(afc.lanes) or len(afc.tools) != 1
@@ -3096,6 +5680,9 @@ def bind_eject_preview(unit):
                 lane.loaded_to_hub = False
                 self._set_hub_state(lane, False)
                 self._hub_load_suppressed.add(lane.name)
+                deferred = getattr(self, '_cc1_deferred_eject', None)
+                if deferred is not None:
+                    deferred.discard(lane.name)
         except Exception as exc:
             # Native lane_unloading may already have armed rollback assist
             # before a preflight refusal. End only that target's native assist
@@ -3371,21 +5958,35 @@ def initial_feed(unit, lane, ace, serial, *, background=False):
     with operation():
         started = False
         reverse = False
+        previous = None
         try:
             def move(request, move_speed, *, gripping=False, correcting=False, retract=False):
-                nonlocal started, reverse
+                nonlocal started, reverse, previous
                 guard()
                 stationary()
                 started = True  # even a lost ACK requires a stop, never replay
                 reverse = retract
-                if retract:
-                    ace.unwind_filament(slot, request, move_speed)
-                else:
-                    ace.feed_filament(slot, request, move_speed)
                 def path_changed():
                     guard()
                     return False
-                if not unit._wait_for_feed_complete(slot, request, move_speed, SimpleNamespace(get_toolhead_pre_sensor_state=path_changed)) or unit._last_move_error is not None:
+                method = 'unwind_filament' if retract else 'feed_filament'
+                # First grip has no baseline in the existing normal path.
+                # No extra read on success, and no replay if that ACK is lost.
+                recovered = _cc1_free_ack(unit,slot,method,request,move_speed,guard,
+                    path_changed,previous,encoder_limit=request+max(20,math.ceil(request*.05)),
+                    sensor_referenced=False,other=other)
+                if recovered is not None:
+                    hit,m,e,previous = recovered
+                    stationary()
+                    if hit or (not correcting and not 0 < m <= request+INITIAL_MOTOR_TOLERANCE) or (not retract and e==0 and not gripping and not correcting):
+                        raise ValueError('initial feed recovered travel outside envelope')
+                    return m,-e if retract else e,previous
+                if not unit._wait_for_feed_complete(slot, request, move_speed,
+                        SimpleNamespace(get_toolhead_pre_sensor_state=path_changed)):
+                    _cc1_finish_after_wait(unit,ace,slot,
+                        'stop_unwind_filament' if retract else 'stop_feed_filament',guard,
+                        path_changed,previous,request,request+max(20,math.ceil(request*.05)),other=other)
+                if unit._last_move_error is not None:
                     raise ValueError('initial feed did not finish')
                 stationary()
                 first = row()
@@ -3399,6 +6000,7 @@ def initial_feed(unit, lane, ace, serial, *, background=False):
                     raise ValueError('initial feed encoder position not confirmed')
                 if not correcting and not 0 < m <= request + INITIAL_MOTOR_TOLERANCE:
                     raise ValueError('initial feed motor safety/slip limit')
+                previous = second
                 return m, e, second
 
             # The insert switch sits upstream of the drive gears. The first
@@ -3811,6 +6413,8 @@ def supply_measure(unit, session, progress=None):
     reactor = unit.afc.reactor
     session['state'] = 'running'
     phase = 'first approach'
+    last_row = None
+    park_tolerance = 5  # Same as the normal adaptive unload park.
     def row():
         data = _status_read(unit, ace, guard, encoder=True)
         rows = data.get(FEED_INFO_KEY)
@@ -3818,10 +6422,21 @@ def supply_measure(unit, session, progress=None):
             raise ValueError('Verified signed CMD76 encoder data required')
         _remember_encoder_sample(unit, ace, serial, data)
         return dict(rows[slot])
-    def move(request, reverse, step, *, speed, stop_on_clear=False, start_hub=None):
+    def move(request, reverse, step, *, speed, stop_on_clear=False, start_hub=None,
+             park_remaining=None):
+        nonlocal last_row
+        def park_path():
+            guard()
+            if hub.state:
+                raise ValueError('Supply final park path occupied')
+            return False
         stationary(reverse if start_hub is None else start_hub)
+        if park_remaining is not None:
+            park_path()
         if progress:
             progress(name, step, 5)
+        if park_remaining is not None:
+            park_path()
         started = True
         try:
             if reverse:
@@ -3829,6 +6444,8 @@ def supply_measure(unit, session, progress=None):
             else:
                 ace.feed_filament(slot, request, speed)
             def sensor():
+                if park_remaining is not None:
+                    return park_path()
                 guard()
                 return not bool(hub.state) if stop_on_clear else not reverse and bool(hub.state)
             if (not unit._wait_for_feed_complete(slot, request, speed,
@@ -3847,12 +6464,21 @@ def supply_measure(unit, session, progress=None):
             unit.logger.info('Supply calibration %s %s: request=%d motor=%g encoder=%g hub=%s' %
                              (name, phase, request, m, e, hit))
             minimum = 0 if stop_on_clear or not reverse else 1
-            if (first != second or not minimum <= m <= request+10 or not minimum <= distance <= request+10
+            if park_remaining is not None:
+                # CMD76 is per move, not an absolute position. Reuse the
+                # already measured preceding row; never credit stale data.
+                park_path()
+                if (first != second or last_row is None or first == last_row
+                        or not _cc1_encoder_progress_valid(request, m, distance)
+                        or distance > min(request + 10, park_remaining + park_tolerance)):
+                    raise ValueError('Supply final park encoder movement not confirmed')
+            elif (first != second or not minimum <= m <= request+10 or not minimum <= distance <= request+10
                     or reverse and not stop_on_clear and abs(distance-request) > INITIAL_MOTOR_TOLERANCE
                     or not reverse and (m <= 0 or hit and distance <= 0)):
                 raise ValueError('Supply encoder movement not confirmed')
             if reverse and hit:
                 raise ValueError('Hub sensor still occupied after retract')
+            last_row = second
             started = False
             return distance, hit
         finally:
@@ -3901,8 +6527,27 @@ def supply_measure(unit, session, progress=None):
             phase = 'clear sensor'
             move(park, True, 4, speed=min(rate,retract_rate), stop_on_clear=True)
             phase = 'final park'
-            final_park, _ = move(park, True, 5, speed=retract_rate, start_hub=False)
+            final_park, _ = move(park, True, 5, speed=retract_rate, start_hub=False,
+                                 park_remaining=park)
+            if final_park < park - park_tolerance:
+                initial_sample = (park, abs(last_row['length']), final_park)
+                def park_correct(d, remaining):
+                    nonlocal final_park
+                    e, _ = move(d, True, 5, speed=min(rate, retract_rate),
+                                start_hub=False, park_remaining=remaining)
+                    final_park += e
+                    return False, (d, abs(last_row['length']), e)
+                # Reuse the normal bounded adaptive park correction. No
+                # reversal across the hub reference and no replay on errors.
+                ok, _ = _cc1_recovery(unit, park, [initial_sample], park_correct,
+                                      tolerance=park_tolerance)
+                if not ok:
+                    raise ValueError('Supply final park not reached within recovery budget')
+            if abs(final_park - park) > park_tolerance:
+                raise ValueError('Supply final park encoder position not confirmed')
             stationary(False)
+            unit.logger.info('Supply calibration %s final park verified: target=%g encoder_total=%g mm' %
+                             (name, park, final_park))
             lane.prep_state = True
             lane.status = AFCLaneState.LOADED
             unit._set_hub_state(lane, False)
@@ -4007,19 +6652,42 @@ def _bind_initial_transport_gate(unit):
         if uncertain is not None:
             ace, serial, slot = uncertain
             if not _encoder_connection(unit, ace, serial):
-                raise ValueError('previous initial feed stop unconfirmed; inspect and restart')
+                deadline=reactor.monotonic()+sum(_CC1_ACK_TIMEOUTS)
+                while unit._ace is ace and not ace.connected and reactor.monotonic()<deadline and not unit.printer.is_shutdown():
+                    reactor.pause(min(deadline,reactor.monotonic()+.1))
+                if unit._ace is not ace or not ace.connected or ace._serial is None:
+                    raise ValueError('previous initial feed stop unconfirmed; check connection')
+                serial=ace._serial
             other = unit._get_slot(afc.current) if afc.current is not None else None
-            status = _initial_stop_status(unit, ace, serial)
-            if not _stationary_target(status, slot, other):
-                raise ValueError('previous initial feed stop unconfirmed; inspect and restart')
+            if other==slot:
+                raise ValueError('uncertain initial feed target is now loaded')
+            target=next((l for l in unit.lanes.values() if unit._get_slot(l.name)==slot),None)
+            if target is None or target.tool_loaded or target.loaded_to_hub or target.raw_load_state:
+                raise ValueError('uncertain initial feed lane ownership changed')
+            for i in range(2):
+                status = _initial_stop_status(unit, ace, serial)
+                if not _stationary_target(status,slot,other):
+                    raise ValueError('previous initial feed stop unconfirmed; inspect path')
+                if i==0:
+                    reactor.pause(reactor.monotonic()+.1)
             unit._cc1_initial_uncertain = None
+            unit.logger.debug('CC1 previous initial feed stopped; target remains unstaged',only_debug=True)
 
     def gate(method):
         @wraps(method)
         def native(*args, **kwargs):
             unit._cc1_native_depth += 1
             try:
-                wait_initial()
+                try:
+                    wait_initial()
+                except Exception as exc:
+                    if afc.function.in_print() and not unit.printer.is_shutdown():
+                        afc.error.AFC_error('CC1 transport unavailable: '+str(exc),pause=True,
+                                            gcmd=kwargs.get('gcmd','sub_command'))
+                        if getattr(method,'__name__','') == 'LANE_UNLOAD' and afc.in_toolchange:
+                            raise
+                        return False
+                    raise
                 return method(*args, **kwargs)
             finally:
                 unit._cc1_native_depth -= 1
@@ -4115,6 +6783,11 @@ def bind_initial_feed(unit, *, auto_distance=False):
             lane._load_state = True
         return result
     def dispatch(self, lane, eventtime, load_state, gcmd):
+        if lane.name in getattr(self, '_cc1_deferred_eject', ()):
+            # This is the exhausted spool tail, not a new insertion.
+            # Native status sync still updates physical prep/park flags.
+            # A verified manual eject clears the reminder and this guard.
+            return
         session = getattr(self, '_cc1_supply_session', None)
         if session and session['lane'] == lane.name:
             # Calibration insertion/removal is not a spool change. Avoid native
@@ -4155,6 +6828,11 @@ def bind_initial_feed(unit, *, auto_distance=False):
         if (complete and not self._prev_states_stale and self.afc.prep_done
                 and self.afc.reactor.monotonic() >= settle_until[0]):
             for lane in self.lanes.values():
+                if lane.name in getattr(self, '_cc1_deferred_eject', ()):
+                    pending.pop(lane.name, None)
+                    armed.discard(lane.name)
+                    empty_seen.discard(lane.name)
+                    continue
                 slot = self._get_slot(lane.name)
                 present = slots[slot]['status']=='ready'
                 sensed = bool(mask & (1<<(4*slot)))
@@ -4207,7 +6885,8 @@ def bind_initial_feed(unit, *, auto_distance=False):
                         return
                     queued_ace, queued_serial = pending[name]
                     lane = self.lanes[name]
-                    if (not _encoder_connection(self, queued_ace, queued_serial)
+                    if (name in getattr(self, '_cc1_deferred_eject', ())
+                            or not _encoder_connection(self, queued_ace, queued_serial)
                             or lane.status != AFCLaneState.LOADED or not lane.prep_state
                             or lane.tool_loaded or lane.loaded_to_hub or lane.raw_load_state):
                         pending.pop(name, None)
