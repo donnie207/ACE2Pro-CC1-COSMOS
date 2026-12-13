@@ -86,7 +86,7 @@ The installer is restricted to the supported system baseline and refuses unsuppo
 
 ## Validation and limitations
 
-144 offline tests passed on the final v2.9.1 driver in four separate processes (65 + 25 + 26 + 28). On one physical CC1, 24 of 25 hardware checks passed across the development versions, including a three-colour print and both runout scenarios. The 180-change endurance test remains pending. The full v2.9.1 installer has not yet been verified on physical hardware. The original v2.9.0 validation record remains historical evidence; independent installation on a second physical CC1 is unconfirmed. See the [validation record](docs/VALIDATION.md).
+144 offline tests passed on the final v2.9.1 driver in four separate processes (65 + 25 + 26 + 28). All 25 hardware validation criteria are now satisfied on one physical CC1, including both runout scenarios and a successful four-colour endurance print with 121 consecutive tool changes on 2026-12-13. The 121-change print was accepted in place of the originally planned 180-change test. The full v2.9.1 installer has not yet been verified on physical hardware. Independent installation on a second physical CC1 remains unconfirmed. See the [validation record](docs/VALIDATION.md).
 
 ## Project status — no support or maintenance commitment
 

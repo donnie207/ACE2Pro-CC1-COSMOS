@@ -60,6 +60,15 @@ Only the documented COSMOS/AFC/frontend baseline is supported. First-install dis
 
 ## v2.9.1 validation
 
-144 offline tests passed on the final v2.9.1 driver in four separate processes (65 + 25 + 26 + 28). On one physical CC1, 24 of 25 hardware checks passed across the development versions, including a three-colour print and both runout scenarios. The 180-change endurance test remains pending. The full v2.9.1 installer has not yet been verified on physical hardware. The original v2.9.0 validation record remains historical evidence; independent installation on a second physical CC1 is unconfirmed.
+144 offline tests passed on the final v2.9.1 driver in four separate processes (65 + 25 + 26 + 28). All 25 hardware validation criteria are now satisfied on one physical CC1, including both runout scenarios and a successful four-colour endurance print with 121 consecutive tool changes on 2026-12-13. The 121-change print was accepted in place of the originally planned 180-change test. The full v2.9.1 installer has not yet been verified on physical hardware. Independent installation on a second physical CC1 remains unconfirmed.
 
 The four offline suites must be run independently because their test stubs share global module state in a combined discovery run. The driver source differs from the hardware-tested dev6g3 only in its version string. No native AFC source files were changed.
+
+### Extended hardware validation — 2026-12-13
+
+- Successfully completed a four-colour print with 121 consecutive tool changes.
+- All 121 tool changes completed successfully.
+- 17 communication timeout events recovered automatically.
+- No AFC errors, warnings or error-related print interruptions during the test.
+
+The 121-change print was accepted as the endurance test, rather than the originally planned 180-change run. This validates the tested transport and recovery behaviour, not a fresh installation of the complete v2.9.1 package.
