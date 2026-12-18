@@ -75,7 +75,7 @@ The 121-change print was accepted as the endurance test, rather than the origina
 
 ## v2.9.2 validation — 2026-12-18
 
-337 offline driver tests passed in 11 independent processes. On one physical CC1, development testing included a successful 164-tool-change print, initial parking and RFID identification. The last hardware tests of the release driver (dev17) successfully identified a moving red Rapid PLA+ tag beside a stationary black tag, and two identically tagged black spools, with the neighbor moved and restored when required. The driver has no functional changes since those tests. Full installation of the assembled v2.9.2 package and independent testing on another printer are not yet verified.
+337 offline driver tests passed in 11 independent processes. On one physical CC1, development testing included a successful 164-tool-change print, initial parking and RFID identification. The last hardware tests of the release driver (dev17) successfully identified a moving red Rapid PLA+ tag beside a stationary black tag, and two identically tagged black spools, with the neighbor moved and restored when required. The driver has no functional changes since those tests. Download of the public v2.9.2 tag and installation as an update from dev17 have been verified on the physical CC1. Independent first installation on another printer and post-update print testing are not yet verified.
  
 ### Hardware-tested RFID cases
 
@@ -91,4 +91,15 @@ The 121-change print was accepted as the endurance test, rather than the origina
 
 The 11 test processes cover transport, runout, parking, recovery, bypass, coupled acknowledgement recovery, catalog metadata, moving RFID scans, identical tags, optional neighbor shifts and actual motion fault regressions. The final driver is identical to dev17 except for its version identifier. The installer logic, panel, catalog and configuration files are unchanged. Simulated short/zero travel, bounded correction, lost acknowledgements, timeout, and hard motion errors are **offline** checks, not physical fault-injection tests.
 
-The reader is shared by two adjacent lanes; a returned slot index or matching SKU is not proof of physical tag identity. Correct lane occupancy and existing metadata matter. Small tolerable park deviations can accumulate across repeated shifts without fresh normal parking. Tags must be compatible and correctly written; app-specific writing instructions are not yet validated. No guarantee of identification for every tag placement, firmware or spool. In ambiguous cases use manual settings. Genuine motion or safety faults must still be reported. The assembled final package has not been installed on physical hardware yet.
+The reader is shared by two adjacent lanes; a returned slot index or matching SKU is not proof of physical tag identity. Correct lane occupancy and existing metadata matter. Small tolerable park deviations can accumulate across repeated shifts without fresh normal parking. Tags must be compatible and correctly written; app-specific writing instructions are not yet validated. No guarantee of identification for every tag placement, firmware or spool. In ambiguous cases use manual settings. Genuine motion or safety faults must still be reported. The public final package has been installed as an update on the physical CC1; this does not establish a fresh installation on a second device.
+
+
+### Public release distribution and installation — 2026-12-18
+
+- Successful shallow HTTPS clone of the public `v2.9.2` tag on the physical CC1, resolving to commit `e63f97d18379114474b01a1855d15e6114b5d82e61931be1aafd4e8cf354867c`.
+- All 16 package SHA-256 checksums returned `OK`.
+- `install.py check --diff` recognized `2.9.2-native-dev17` and selected update mode; only the driver and installation manifest required changes.
+- The confirmed installation completed successfully, stopped and started Klipper and Moonraker, and retained the Fluidd panel and existing `/etc/webui` symlink.
+- Final installer status: `Installed: 2.9.2 | package: 2.9.2`; `Interrupted work: False`.
+
+This confirms the public release download and supported update transaction on one physical CC1. Klipper Ready, panel functionality and a new print after the final update have not yet been separately confirmed. The published tag and installer package remain unchanged; this record is a documentation-only update on `main`.

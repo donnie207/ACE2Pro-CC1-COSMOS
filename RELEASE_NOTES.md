@@ -15,7 +15,7 @@ The supported hardware and firmware baseline is unchanged. Read the [quick start
 
 ## Validation
 
-337 offline driver tests passed in 11 independent processes. On one physical CC1, development testing included a successful 164-tool-change print, initial parking and RFID identification. The last hardware tests of the release driver (dev17) successfully identified a moving red Rapid PLA+ tag beside a stationary black tag, and two identically tagged black spools, with the neighbor moved and restored when required. The driver has no functional changes since those tests. Full installation of the assembled v2.9.2 package and independent testing on another printer are not yet verified. See [validation](docs/VALIDATION.md).
+337 offline driver tests passed in 11 independent processes. On one physical CC1, development testing included a successful 164-tool-change print, initial parking and RFID identification. The last hardware tests of the release driver (dev17) successfully identified a moving red Rapid PLA+ tag beside a stationary black tag, and two identically tagged black spools, with the neighbor moved and restored when required. The driver has no functional changes since those tests. Download of the public v2.9.2 tag and installation as an update from dev17 have been verified on the physical CC1. Independent first installation on another printer and post-update print testing are not yet verified. See [validation](docs/VALIDATION.md).
 
 RFID is optional and cannot guarantee physical spool identity when tags share a reader. A tag-writing app and database are not included.
 
