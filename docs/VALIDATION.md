@@ -73,9 +73,9 @@ The four offline suites must be run independently because their test stubs share
 
 The 121-change print was accepted as the endurance test, rather than the originally planned 180-change run. This validates the tested transport and recovery behaviour, not a fresh installation of the complete v2.9.1 package.
 
-## v2.9.3 validation — 2026-12-18
+## v2.9.2 validation — 2026-12-18
 
-337 offline driver tests passed in 11 independent processes. On one physical CC1, development testing included a successful 164-tool-change print, initial parking and RFID identification. The last hardware tests of the release driver (dev17) successfully identified a moving red Rapid PLA+ tag beside a stationary black tag, and two identically tagged black spools, with the neighbor moved and restored when required. The driver has no functional changes since those tests. Full installation of the assembled v2.9.3 package and independent testing on another printer are not yet verified.
+337 offline driver tests passed in 11 independent processes. On one physical CC1, development testing included a successful 164-tool-change print, initial parking and RFID identification. The last hardware tests of the release driver (dev17) successfully identified a moving red Rapid PLA+ tag beside a stationary black tag, and two identically tagged black spools, with the neighbor moved and restored when required. The driver has no functional changes since those tests. Full installation of the assembled v2.9.2 package and independent testing on another printer are not yet verified.
  
 ### Hardware-tested RFID cases
 

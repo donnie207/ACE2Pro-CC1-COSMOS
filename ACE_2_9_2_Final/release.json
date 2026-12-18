@@ -1,8 +1,8 @@
 {
-  "version": "2.9.3",
+  "version": "2.9.2",
   "installer_schema": 2,
   "sha256": {
-    "ace2_cc1.py": "6c95add58e3902eeff8b00c6351b1feed9f2a0479627196b436120e425e38c26",
+    "ace2_cc1.py": "a5d1ba00bdc2090bf64bc0e65fc9498658c97f7b636468489618da2ab8cfd09d",
     "panel/panel_manager.py": "4bf638392e18135f4a337f0b5646df14aee4ccedaf1ead4c17d5144a16a5d390",
     "panel/web/loader.js": "c8e7d36fa44019ca81e823aaca32d1ad50db9bdfdd819ab61d37e2099737d4cd",
     "panel/web/native.css": "256bd6b8ad67dd833b0438ddfd78f643adcd677d0a6a3991a94c4911d92ed9b3",

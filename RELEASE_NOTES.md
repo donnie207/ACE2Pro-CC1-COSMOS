@@ -1,4 +1,4 @@
-# ACE 2 Pro for CC1 — 2.9.3
+# ACE 2 Pro for CC1 — 2.9.2
 
 NFC/RFID identification and reliability update for the Elegoo Centauri Carbon 1 and one Anycubic ACE 2 Pro under COSMOS 26.11.0 / native AFC 1.2.16.
 
@@ -11,12 +11,12 @@ NFC/RFID identification and reliability update for the Elegoo Centauri Carbon 1 
 
 ## Installation and compatibility
 
-The supported hardware and firmware baseline is unchanged. Read the [quick start](docs/QUICKSTART.md), [installation guide](ACE_2_9_3_Final/README.md) and [RFID/NFC guide](docs/RFID.md). Install via Git using the fixed `v2.9.3` tag. Use the installer only with the printer completely idle; remove all filament before first installation. Existing supported installations retain their configuration and calibration. Do not bypass compatibility checks.
+The supported hardware and firmware baseline is unchanged. Read the [quick start](docs/QUICKSTART.md), [installation guide](ACE_2_9_2_Final/README.md) and [RFID/NFC guide](docs/RFID.md). Install via Git using the fixed `v2.9.2` tag. Use the installer only with the printer completely idle; remove all filament before first installation. Existing supported installations retain their configuration and calibration. Do not bypass compatibility checks.
 
 ## Validation
 
-337 offline driver tests passed in 11 independent processes. On one physical CC1, development testing included a successful 164-tool-change print, initial parking and RFID identification. The last hardware tests of the release driver (dev17) successfully identified a moving red Rapid PLA+ tag beside a stationary black tag, and two identically tagged black spools, with the neighbor moved and restored when required. The driver has no functional changes since those tests. Full installation of the assembled v2.9.3 package and independent testing on another printer are not yet verified. See [validation](docs/VALIDATION.md).
+337 offline driver tests passed in 11 independent processes. On one physical CC1, development testing included a successful 164-tool-change print, initial parking and RFID identification. The last hardware tests of the release driver (dev17) successfully identified a moving red Rapid PLA+ tag beside a stationary black tag, and two identically tagged black spools, with the neighbor moved and restored when required. The driver has no functional changes since those tests. Full installation of the assembled v2.9.2 package and independent testing on another printer are not yet verified. See [validation](docs/VALIDATION.md).
 
 RFID is optional and cannot guarantee physical spool identity when tags share a reader. A tag-writing app and database are not included.
 
-Provided as-is, with no individual support, maintenance or future firmware compatibility commitments. See [changelog](CHANGELOG.md), [software licensing and credits](ACE_2_9_3_Final/THIRD_PARTY.md) and [catalog data licensing](docs/CATALOG_LICENSE.md).
+Provided as-is, with no individual support, maintenance or future firmware compatibility commitments. See [changelog](CHANGELOG.md), [software licensing and credits](ACE_2_9_2_Final/THIRD_PARTY.md) and [catalog data licensing](docs/CATALOG_LICENSE.md).

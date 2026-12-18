@@ -1,4 +1,4 @@
-# ACE 2 Pro for COSMOS CC1 — 2.9.3
+# ACE 2 Pro for COSMOS CC1 — 2.9.2
 
 Independent add-on for the Elegoo Centauri Carbon 1 and one Anycubic ACE 2 Pro (four lanes). Native AFC integration for Fluidd and Mainsail. This is not a separate printer firmware.
 
@@ -56,8 +56,8 @@ The sole documented distribution method is Git. No separate installation ZIP is 
 
 ```sh
 cd /user-resource && \
-git clone --depth 1 --branch v2.9.3 https://github.com/donnie207/ACE2Pro-CC1-COSMOS.git ACE2Pro-CC1-COSMOS-2.9.3 && \
-cd ACE2Pro-CC1-COSMOS-2.9.3/ACE_2_9_3_Final && \
+git clone --depth 1 --branch v2.9.2 https://github.com/donnie207/ACE2Pro-CC1-COSMOS.git ACE2Pro-CC1-COSMOS-2.9.2 && \
+cd ACE2Pro-CC1-COSMOS-2.9.2/ACE_2_9_2_Final && \
 sha256sum -c SHA256SUMS.txt && \
 python3 install.py status && \
 python3 install.py check --diff
@@ -143,6 +143,6 @@ Automated tests used original COSMOS, AFC and frontend files, the real COSMOS/Ka
 This is a completed hobby project provided as-is, with no individual support or maintenance commitment. See the [quick start](../docs/QUICKSTART.md), [panel guide](../docs/PANEL_GUIDE.md), [release notes](../RELEASE_NOTES.md), [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md).
 
 
-### v2.9.3 validation
+### v2.9.2 validation
 
-337 offline driver tests passed in 11 independent processes. On one physical CC1, development testing included a successful 164-tool-change print, initial parking and RFID identification. The last hardware tests of the release driver (dev17) successfully identified a moving red Rapid PLA+ tag beside a stationary black tag, and two identically tagged black spools, with the neighbor moved and restored when required. The driver has no functional changes since those tests. Full installation of the assembled v2.9.3 package and independent testing on another printer are not yet verified. See [validation](../docs/VALIDATION.md).
+337 offline driver tests passed in 11 independent processes. On one physical CC1, development testing included a successful 164-tool-change print, initial parking and RFID identification. The last hardware tests of the release driver (dev17) successfully identified a moving red Rapid PLA+ tag beside a stationary black tag, and two identically tagged black spools, with the neighbor moved and restored when required. The driver has no functional changes since those tests. Full installation of the assembled v2.9.2 package and independent testing on another printer are not yet verified. See [validation](../docs/VALIDATION.md).

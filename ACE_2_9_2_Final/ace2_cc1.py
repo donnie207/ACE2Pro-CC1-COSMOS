@@ -19,7 +19,7 @@ import shutil
 import tempfile
 import uuid
 
-VERSION = '2.9.3'
+VERSION = '2.9.2'
 ACE2_MAX_SPEED = 100.0
 ACE2_SPEED_KEYS = ('max_feed_speed', 'feed_speed', 'retract_speed', 'load_approach_speed')
 INITIAL_APPROACH_CLEARANCE = 50
