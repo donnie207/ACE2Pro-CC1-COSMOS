@@ -1,8 +1,8 @@
 # Catalog data licensing
 
-The software and the separate filament data have distinct provenance. The software license is GNU GPLv3; see [software license](../LICENSE) and [source origins](../ACE_2_9_1_Final/THIRD_PARTY.md).
+The software and the separate filament data have distinct provenance. The software license is GNU GPLv3; see [software license](../LICENSE) and [source origins](../ACE_2_9_3_Final/THIRD_PARTY.md).
 
-The Orca-derived records in [the factory catalog](../ACE_2_9_1_Final/panel/web/filament_catalog.json) and [temperature provenance](temperature-provenance.json) are adapted from [OrcaSlicer at commit 1f459a9f722046a022880f4d16d4e8ee6c22d210](https://github.com/OrcaSlicer/OrcaSlicer/tree/1f459a9f722046a022880f4d16d4e8ee6c22d210). Attribution belongs to the OrcaSlicer contributors and the respective upstream profile contributors. See the [original upstream license](https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/LICENSE.txt) and the [verbatim included AGPLv3 text](licenses/OrcaSlicer-AGPL-3.0.txt).
+The Orca-derived records in [the factory catalog](../ACE_2_9_3_Final/panel/web/filament_catalog.json) and [temperature provenance](temperature-provenance.json) are adapted from [OrcaSlicer at commit 1f459a9f722046a022880f4d16d4e8ee6c22d210](https://github.com/OrcaSlicer/OrcaSlicer/tree/1f459a9f722046a022880f4d16d4e8ee6c22d210). Attribution belongs to the OrcaSlicer contributors and the respective upstream profile contributors. See the [original upstream license](https://github.com/OrcaSlicer/OrcaSlicer/blob/1f459a9f722046a022880f4d16d4e8ee6c22d210/LICENSE.txt) and the [verbatim included AGPLv3 text](licenses/OrcaSlicer-AGPL-3.0.txt).
 
 The Orca-derived material is distributed subject to its applicable upstream GNU Affero General Public License version 3 terms, to the extent it is covered by that license. The extraction, inheritance resolution, normalization and organization of the data were modified on 2026-12-07. The editable JSON data and the pinned upstream paths, blob hashes and field origins are provided; no compiled or obfuscated profile data or full slicer profile archives are included.
 

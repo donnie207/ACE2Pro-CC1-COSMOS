@@ -19,7 +19,7 @@ The [factory catalog](CATALOG.md) uses Orca regular-layer nozzle and textured-pl
 
 Automatic tool changes are disabled in bypass mode. Do not repeatedly command filament motion when calibration or the physical sensor/path state is uncertain. Follow the panel's prerequisites and error messages. Settings are read-only during printing or pause.
 
-Read the [quick start](QUICKSTART.md) and [full installation guide](../ACE_2_9_1_Final/README.md) and complete the required calibration before normal operation.
+Read the [quick start](QUICKSTART.md) and [full installation guide](../ACE_2_9_3_Final/README.md) and complete the required calibration before normal operation.
 
 ## Illustrated guide
 
@@ -41,7 +41,7 @@ The AFC action menu provides access to the calibration tools, encoder diagnostic
 <details>
 <summary><strong>ACE settings — filament paths and speeds</strong></summary>
 
-Review the individual lane distances, shared Bowden length, park distance and transport speeds. The automatic initial target is calculated from the hub distance and park distance. Follow the editing lock and unload the toolhead before changing settings. Save and restart Klipper when prompted.
+Review the individual lane distances, shared Bowden length, park distance and transport speeds. The automatic initial target is calculated from the hub distance minus the park distance and an additional 20 mm safety reserve. Follow the editing lock and unload the toolhead before changing settings. Save and restart Klipper when prompted.
 
 **Fluidd**
 
@@ -131,3 +131,7 @@ Read the stored motor and encoder movement counters while the printer is idle. T
 </details>
 
 No individual support or maintenance is promised.
+
+## Automatic filament identification
+
+The panel displays successfully identified filament metadata after parking. Review the [RFID/NFC guide](RFID.md). If a usable tag cannot be identified, use the normal filament editor; explicitly assigned product data and Spoolman assignments are protected.

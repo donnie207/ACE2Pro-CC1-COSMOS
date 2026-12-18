@@ -72,3 +72,23 @@ The four offline suites must be run independently because their test stubs share
 - No AFC errors, warnings or error-related print interruptions during the test.
 
 The 121-change print was accepted as the endurance test, rather than the originally planned 180-change run. This validates the tested transport and recovery behaviour, not a fresh installation of the complete v2.9.1 package.
+
+## v2.9.3 validation — 2026-12-18
+
+337 offline driver tests passed in 11 independent processes. On one physical CC1, development testing included a successful 164-tool-change print, initial parking and RFID identification. The last hardware tests of the release driver (dev17) successfully identified a moving red Rapid PLA+ tag beside a stationary black tag, and two identically tagged black spools, with the neighbor moved and restored when required. The driver has no functional changes since those tests. Full installation of the assembled v2.9.3 package and independent testing on another printer are not yet verified.
+ 
+### Hardware-tested RFID cases
+
+| Scenario | Result |
+| --- | --- |
+| Untagged spool during development | Initial feed and parking completed; optional RFID retries did not interrupt loading. |
+| Correct target tag with empty sibling reader lane | Identification passed during development. |
+| Identical black profiles and red target with black neighbor, ordinary detection | Identification passed in dev16 without unnecessary shift in the successful cases. |
+| Stationary black tag immediately at reader, moving red target (dev17) | Earlier shift during initial feed; measured neighbor retraction 47 mm, return 46 mm by encoder; 3 red hits after shift and no black hits; correct panel assignment. |
+| Identical black tags, stationary neighbor directly at reader (dev17) | Neighbor moved during initial feed and returned by 47 mm; 7 black hits separated by no-tag phases after shift; correct panel assignment. |
+
+### Offline coverage and limits
+
+The 11 test processes cover transport, runout, parking, recovery, bypass, coupled acknowledgement recovery, catalog metadata, moving RFID scans, identical tags, optional neighbor shifts and actual motion fault regressions. The final driver is identical to dev17 except for its version identifier. The installer logic, panel, catalog and configuration files are unchanged. Simulated short/zero travel, bounded correction, lost acknowledgements, timeout, and hard motion errors are **offline** checks, not physical fault-injection tests.
+
+The reader is shared by two adjacent lanes; a returned slot index or matching SKU is not proof of physical tag identity. Correct lane occupancy and existing metadata matter. Small tolerable park deviations can accumulate across repeated shifts without fresh normal parking. Tags must be compatible and correctly written; app-specific writing instructions are not yet validated. No guarantee of identification for every tag placement, firmware or spool. In ambiguous cases use manual settings. Genuine motion or safety faults must still be reported. The assembled final package has not been installed on physical hardware yet.

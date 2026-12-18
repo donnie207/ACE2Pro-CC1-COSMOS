@@ -1,4 +1,4 @@
-# ACE 2 Pro for COSMOS CC1 — 2.9.1
+# ACE 2 Pro for COSMOS CC1 — 2.9.3
 
 Independent add-on for the Elegoo Centauri Carbon 1 and one Anycubic ACE 2 Pro (four lanes). Native AFC integration for Fluidd and Mainsail. This is not a separate printer firmware.
 
@@ -56,13 +56,14 @@ The sole documented distribution method is Git. No separate installation ZIP is 
 
 ```sh
 cd /user-resource && \
-git clone --depth 1 --branch v2.9.1 https://github.com/donnie207/ACE2Pro-CC1-COSMOS.git && \
-cd ACE2Pro-CC1-COSMOS/ACE_2_9_0_Final && \
+git clone --depth 1 --branch v2.9.3 https://github.com/donnie207/ACE2Pro-CC1-COSMOS.git ACE2Pro-CC1-COSMOS-2.9.3 && \
+cd ACE2Pro-CC1-COSMOS-2.9.3/ACE_2_9_3_Final && \
+sha256sum -c SHA256SUMS.txt && \
 python3 install.py status && \
 python3 install.py check --diff
 ```
 
-Review the read-only plan. Resolve reported conflicts before continuing. Git 2.53.0 is available on the tested CC1; the public tag-pinned clone and read-only installer check have passed on the physical CC1.
+Review the read-only plan. Resolve reported conflicts before continuing. Git 2.53.0 is available on the tested CC1; the public tag-pinned clone and read-only installer check passed on the physical CC1 with an earlier release.
 
 **First installation** (empty filament path, idle printer):
 
@@ -89,7 +90,7 @@ The first-install values are conservative placeholders, not measured physical di
 | Hub distance (each of lanes 1–4) | 330 mm |
 | Park distance | 120 mm |
 | Bowden distance (load and unload) | 100 mm |
-| Automatic staging | Enabled, initially 210 mm |
+| Automatic staging | Enabled, initially 190 mm (330 − 120 − 20; manual placeholder 210 mm) |
 | Feed / retract speed | 50 / 75 mm/s |
 | Approach distance / speed | 75 mm / 15 mm/s |
 | Gear push / eject buffer | 8 / 500 mm |
@@ -131,6 +132,10 @@ These are separate commands for different situations, not a sequence to run toge
 
 Uninstall removes only clearly identifiable managed files and configuration entries, not the entire printer.cfg. Ambiguous custom configuration may require manual review. Backups and user data are retained. Before reinstalling, inspect retained backups, inactive motion files and AFC state; the installer may stop on name conflicts.
 
+## Automatic filament identification
+
+RFID metadata is optional and is applied only after confirmed initial parking. See the [RFID/NFC guide](../docs/RFID.md) for supported tags, shared-reader behavior and limitations. Manual filament settings remain available. No ACE firmware changes are required.
+
 ## Validation and support
 
 Automated tests used original COSMOS, AFC and frontend files, the real COSMOS/Kalico configuration parser, simulated services/filesystems and browser tests. Hardware validation on one CC1 using the release's transport logic successfully covered both web interfaces, loading/unloading and a two-colour print. The catalog was revised afterwards and has isolated software validation. A same-version update to the current 2.9.0 package succeeded on the physical CC1, and Mainsail dropdown readability was verified in both light and dark themes. Startup with the ACE switched off, automatic late connection and restoration of the saved loaded-lane state passed hardware validation. Independent first installation on another physical CC1 remains unconfirmed. Installation recovery was tested through simulated interruptions and failures.
@@ -138,6 +143,6 @@ Automated tests used original COSMOS, AFC and frontend files, the real COSMOS/Ka
 This is a completed hobby project provided as-is, with no individual support or maintenance commitment. See the [quick start](../docs/QUICKSTART.md), [panel guide](../docs/PANEL_GUIDE.md), [release notes](../RELEASE_NOTES.md), [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md).
 
 
-### v2.9.1 validation
+### v2.9.3 validation
 
-144 offline tests passed on the final v2.9.1 driver in four separate processes (65 + 25 + 26 + 28). On one physical CC1, 24 of 25 hardware checks passed across the development versions, including a three-colour print and both runout scenarios. The 180-change endurance test remains pending. The full v2.9.1 installer has not yet been verified on physical hardware. The original v2.9.0 validation record remains historical evidence; independent installation on a second physical CC1 is unconfirmed.
+337 offline driver tests passed in 11 independent processes. On one physical CC1, development testing included a successful 164-tool-change print, initial parking and RFID identification. The last hardware tests of the release driver (dev17) successfully identified a moving red Rapid PLA+ tag beside a stationary black tag, and two identically tagged black spools, with the neighbor moved and restored when required. The driver has no functional changes since those tests. Full installation of the assembled v2.9.3 package and independent testing on another printer are not yet verified. See [validation](../docs/VALIDATION.md).

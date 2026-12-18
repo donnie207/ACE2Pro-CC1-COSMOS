@@ -1,32 +1,22 @@
-# ACE 2 Pro for CC1 — 2.9.1
+# ACE 2 Pro for CC1 — 2.9.3
 
-Reliability and stability update for the Elegoo Centauri Carbon 1 and one Anycubic ACE 2 Pro under COSMOS 26.11.0 / native AFC 1.2.16.
+NFC/RFID identification and reliability update for the Elegoo Centauri Carbon 1 and one Anycubic ACE 2 Pro under COSMOS 26.11.0 / native AFC 1.2.16.
 
-- Improved adaptive loading, unloading, encoder evaluation and slip detection.
-- Improved recovery from transport errors and ACE communication timeouts.
-- Extended guided manual recovery during tool changes.
-- Improved parking accuracy after supply calibration.
-- Fixed runout handling without a replacement lane and incorrect runout temperature selection.
-- Infinite Spool now avoids unnecessary full ejection; removal reminders are deferred until successful print completion.
-- Reduced unnecessary warnings and print interruptions.
-
-See the [changelog](CHANGELOG.md) for the complete list of changes.
+- Automatic NFC/RFID identification during initial filament staging, including catalog product matching, manufacturer, colour and the catalog's Orca filament ID.
+- Improved shared-reader handling: distinguish neighboring tag data, collect candidates throughout staging, briefly accelerate scans after read errors and, only when indicated, move and restore the neighboring spool.
+- Improved handling of identical tags, empty neighboring lanes and spools without readable tags. Ambiguous or unavailable RFID data falls back to manual settings.
+- Improved recovery from missed motor acknowledgements and RFID read timeouts.
+- Added a 20 mm safety reserve to automatic initial filament staging without changing saved calibration.
+- Allow bypass activation when the currently loaded lane is providing Feed Assist; the normal unload and clear-path checks still apply.
 
 ## Installation and compatibility
 
-The supported hardware and firmware baseline is unchanged. Read the [quick start](docs/QUICKSTART.md) and [installation guide](ACE_2_9_1_Final/README.md). Use the Git installation method and the fixed `v2.9.1` tag once published. Remove all filament before a first installation; install only when the printer is idle. Calibrate the filament paths before normal use. Do not bypass compatibility checks.
+The supported hardware and firmware baseline is unchanged. Read the [quick start](docs/QUICKSTART.md), [installation guide](ACE_2_9_3_Final/README.md) and [RFID/NFC guide](docs/RFID.md). Install via Git using the fixed `v2.9.3` tag. Use the installer only with the printer completely idle; remove all filament before first installation. Existing supported installations retain their configuration and calibration. Do not bypass compatibility checks.
 
 ## Validation
 
-144 offline tests passed on the final driver source in separate processes. All 25 hardware validation criteria are satisfied on one physical CC1, including runout with and without a replacement lane. Physical verification of the full v2.9.1 installer remains pending. See [validation](docs/VALIDATION.md).
+337 offline driver tests passed in 11 independent processes. On one physical CC1, development testing included a successful 164-tool-change print, initial parking and RFID identification. The last hardware tests of the release driver (dev17) successfully identified a moving red Rapid PLA+ tag beside a stationary black tag, and two identically tagged black spools, with the neighbor moved and restored when required. The driver has no functional changes since those tests. Full installation of the assembled v2.9.3 package and independent testing on another printer are not yet verified. See [validation](docs/VALIDATION.md).
 
-### Extended hardware validation — 2026-12-13
+RFID is optional and cannot guarantee physical spool identity when tags share a reader. A tag-writing app and database are not included.
 
-- Successfully completed a four-colour print with 121 consecutive tool changes.
-- All 121 tool changes completed successfully.
-- 17 communication timeout events recovered automatically.
-- No AFC errors, warnings or error-related print interruptions during the test.
-
-The 121-change print was accepted as the endurance test, rather than the originally planned 180-change run. This validates the tested transport and recovery behaviour, not a fresh installation of the complete v2.9.1 package.
-
-Provided as-is, without individual support, maintenance or future firmware compatibility commitments. See [software licensing and credits](ACE_2_9_1_Final/THIRD_PARTY.md) and [catalog data licensing](docs/CATALOG_LICENSE.md).
+Provided as-is, with no individual support, maintenance or future firmware compatibility commitments. See [changelog](CHANGELOG.md), [software licensing and credits](ACE_2_9_3_Final/THIRD_PARTY.md) and [catalog data licensing](docs/CATALOG_LICENSE.md).

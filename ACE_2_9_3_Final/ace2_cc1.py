@@ -19,11 +19,12 @@ import shutil
 import tempfile
 import uuid
 
-VERSION = '2.9.1'
+VERSION = '2.9.3'
 ACE2_MAX_SPEED = 100.0
 ACE2_SPEED_KEYS = ('max_feed_speed', 'feed_speed', 'retract_speed', 'load_approach_speed')
 INITIAL_APPROACH_CLEARANCE = 50
 INITIAL_MIN_DISTANCE = 100
+INITIAL_PARK_RESERVE = 20  # Extra clearance for insertion-relative automatic staging (mm).
 INITIAL_MOTOR_TOLERANCE = 10
 INITIAL_CORRECTION_MAX = 300
 FEED_INFO_KEY = 'cc1_signed_feed_info'
@@ -33,6 +34,7 @@ EJECT_LIVE_KEY = 'cc1_verified_eject_live_status'
 INITIAL_STATUS_KEY = 'cc1_explicit_initial_status'
 INITIAL_IDLE_KEY = 'cc1_initial_idle'
 INITIAL_DIAG_KEY = 'cc1_initial_validation'
+RFID_FEED_KEY = 'cc1_rfid_verified_feed_slot'
 
 
 def _signed32(value):
@@ -226,6 +228,10 @@ def install_decoder(unit):
                     result['result'][EJECT_STATUS_KEY] = True
                 if assist == 0 and all(state in (0, 2) for state in states):
                     result['result'][EJECT_LIVE_KEY] = True
+                # Optional RFID scan evidence only; not a motion acceptance flag.
+                # A legitimately loaded lane may remain armed in Feed Assist.
+                if work == 2 and states.count(1) == 1 and all(v in (0, 1, 3) for v in states):
+                    result['result'][RFID_FEED_KEY] = states.index(1)
                 idle = _initial_status(work, assist, states)
                 result['result'][INITIAL_STATUS_KEY] = True
                 result['result'][INITIAL_IDLE_KEY] = idle
@@ -534,7 +540,7 @@ class CC1:
                 rows.append(dict(key='initial_target_'+name, option='initial_target',
                                  section='AFC_lane '+name, value=value, min=INITIAL_MIN_DISTANCE,
                                  max=value, kind='int', editable=False, source='derived',
-                                 hub_reserve=hub.hub_clear_move_dis))
+                                 hub_reserve=hub.hub_clear_move_dis + INITIAL_PARK_RESERVE))
         elif getattr(unit, '_cc1_initial_bound', False):
             add(unit, 'AFC_ACE2 '+self.unit_name, 'stage_initial_dist',INITIAL_MIN_DISTANCE,
                 initial_limit((l.dist_hub for l in unit.lanes.values()), hub.hub_clear_move_dis),'int')
@@ -605,7 +611,8 @@ class CC1:
                     # all other options; only this dependent maximum changes.
                     park = changes.get('hub_clear_move_dis', bykey['hub_clear_move_dis']['value'])
                     maximum = initial_limit((changes.get('dist_hub_'+n, l.dist_hub)
-                                             for n,l in unit.lanes.items()), park)
+                                             for n,l in unit.lanes.items()), park,
+                                            reserve=INITIAL_PARK_RESERVE if auto else 0)
                     if not auto:
                         if (type(proposed) not in (int,float) or not math.isfinite(proposed)
                                 or int(proposed) != proposed or not INITIAL_MIN_DISTANCE <= proposed <= maximum):
@@ -1485,8 +1492,9 @@ def _cc1_finish_after_wait(unit, ace, slot, method, guard, path, baseline,
 
 
 def _cc1_coupled_retract_start(unit, ace, slot, distance, rate, guard, baseline, path, stop, mark_start):
-    """No extruder motion before an ACK. Retry only when an old counter cannot
-    belong to the requested retract and the physical reference is unchanged."""
+    """No extruder motion before an ACK. After a verified STOP, retry an
+    unchanged stopped row if no rollback was observed and the path remains
+    occupied. Absolute baseline travel is not evidence of new movement."""
     from extras.AFC_ACE2 import ACETimeoutError
     reactor = unit.afc.reactor
     serial = ace._serial
@@ -1522,8 +1530,6 @@ def _cc1_coupled_retract_start(unit, ace, slot, distance, rate, guard, baseline,
             if (not _encoder_connection(unit,ace,serial) or not path()
                     or not _cc1_stationary_read(unit,ace,slot,guard)
                     or observed or a != baseline or b != baseline
-                    or not (baseline['length'] > distance+2 or baseline['decoder'] > 0
-                            or -baseline['decoder'] > distance+5)
                     or i == len(_CC1_ACK_TIMEOUTS)-1):
                 raise ValueError('CC1 coupled retract ACK lost; motion ambiguous or retries exhausted')
             unit.logger.debug('CC1 communication: coupled retract unchanged; retry', only_debug=True)
@@ -4861,13 +4867,18 @@ def _stationary_target(status, slot, loaded_slot=None):
             and rows[loaded_slot]['status'] == 'ready'
             and rows[loaded_slot]['slot_status'] == 'assisting')
 
-def _calibration_present_lanes(unit, ace, serial, loaded=None):
+def _calibration_present_lanes(unit, ace, serial, loaded=None, *, allow_loaded_assist=False):
     _calibration_check_path(unit, ace, serial, loaded)
     status = ace.get_status(timeout=2.)
     _calibration_check_path(unit, ace, serial, loaded)
     slots = status.get('slots', [])
+    # Bypass may hand the currently loaded lane to native TOOL_UNLOAD with
+    # feed assist still armed. All other slots and the post-unload check
+    # retain the existing idle requirements. Calibration uses the default.
+    assist_slot = unit._get_slot(loaded) if allow_loaded_assist and loaded is not None else None
     if (len(slots) != 4 or status.get('status') != 'ready'
-            or any(r.get('slot_status') != 'ready' or r.get('status') not in ('ready','empty') for r in slots)):
+            or any(r.get('slot_status') not in (('ready', 'assisting') if i == assist_slot else ('ready',))
+                   or r.get('status') not in ('ready','empty') for i, r in enumerate(slots))):
         raise ValueError('ACE2 not idle')
     return [name for name in unit.lanes if slots[unit._get_slot(name)]['status'] == 'ready']
 
@@ -4905,7 +4916,7 @@ def bypass_preview(unit, gcmd):
         if loaded is not None and (loaded not in unit.lanes
                 or getattr(unit.lanes[loaded], 'custom_unload_cmd', None)):
             raise ValueError('unsupported loaded lane or custom unload')
-        present = _calibration_present_lanes(unit, ace, serial, loaded)
+        present = _calibration_present_lanes(unit, ace, serial, loaded, allow_loaded_assist=True)
         if loaded is not None:
             if loaded not in present:
                 raise ValueError('loaded filament missing from ACE')
@@ -5834,8 +5845,8 @@ def bind_restore_preview(afc, raw_config):
     afc.restore_pos = guarded_restore
     return guarded_restore
 
-def initial_limit(distances, park):
-    """Nominal park coordinate: configured grip-to-hub distance minus park retract.
+def initial_limit(distances, park, *, reserve=0):
+    """Insertion target: configured grip-to-hub distance minus park and reserve.
 
     Use the shortest lane for the shared setting; the actual move uses its own
     lane limit. These are configured distances, not an absolute position sensor.
@@ -5843,23 +5854,45 @@ def initial_limit(distances, park):
     distances = tuple(distances)
     if (type(park) not in (int, float) or not math.isfinite(park) or not 1 <= park
             or not distances or any(type(d) not in (int, float) or not math.isfinite(d)
-                                    or not INITIAL_MIN_DISTANCE + park <= d <= 10000
+                                    or not INITIAL_MIN_DISTANCE + park + reserve <= d <= 10000
                                     for d in distances)):
         raise ValueError('invalid initial feed hub/park geometry')
-    return math.floor(min(distances) - park)
+    return math.floor(min(distances) - park - reserve)
 
 
 def initial_length(unit, lane):
     n = unit.stage_initial_dist
     park = lane.hub_obj.hub_clear_move_dis
-    maximum = initial_limit((lane.dist_hub,), park)
     if getattr(unit, '_cc1_auto_initial_distance', False):
-        return maximum
+        return initial_limit((lane.dist_hub,), park, reserve=INITIAL_PARK_RESERVE)
+    maximum = initial_limit((lane.dist_hub,), park)
     if (type(n) not in (int,float) or not math.isfinite(n) or int(n) != n
             or not INITIAL_MIN_DISTANCE <= n <= maximum):
         raise ValueError('initial feed requires %d–%d mm, leaving %g mm before hub (park distance)'
                          % (INITIAL_MIN_DISTANCE, maximum, park))
     return int(n)
+
+
+def _rfid_result_code(data):
+    # Native dump_fields uses a scalar for a single field; omitted proto3
+    # zero is legal. Reject ambiguous/repeated/malformed result codes.
+    raw = data.get('raw') if isinstance(data, dict) else None
+    if not isinstance(raw, dict):
+        return None
+    if 12 in raw and '12' in raw:
+        return None
+    code = raw.get(12, raw.get('12', 0))
+    return code if type(code) is int and code >= 0 else None
+
+
+def _valid_initial_rfid(data, slot):
+    if (not isinstance(data, dict) or type(data.get('index')) is not int
+            or data['index'] != slot or data.get('rfid') != 2
+            or _rfid_result_code(data) != 0
+            or not isinstance(data.get('type'), str)
+            or not re.fullmatch(r'[A-Za-z0-9 +_./-]{1,32}', data['type'])):
+        return None
+    return data
 
 
 def initial_rfid(ace, slot):
@@ -5868,16 +5901,646 @@ def initial_rfid(ace, slot):
         data = ace.send_command('filament_identify', {'index': slot}, timeout=2.)
     except Exception:
         return None
-    if (not isinstance(data, dict) or data.get('index') != slot or data.get('rfid') != 2
-            or not isinstance(data.get('type'), str) or not re.fullmatch(r'[A-Za-z0-9 +_./-]{1,32}', data['type'])):
+    return _valid_initial_rfid(data, slot)
+
+
+def _rfid_job_active(unit):
+    fn = getattr(unit.afc, 'function', None)
+    try:
+        # Native is_printing() checks print_stats == 'printing' only.
+        # in_print() also includes paused jobs; a pause must permit RFID.
+        return fn.is_printing()
+    except Exception:
+        # If job state is unavailable, skip optional RFID, never fail loading.
+        return True
+
+
+def _rfid_compare_rgb(value):
+    """Compare panel and tag RGB; ACE RFID writes nominal black as 01 01 01."""
+    if isinstance(value, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', value):
+        value = tuple(int(value[i:i+2],16) for i in (1,3,5))
+    if (not isinstance(value, (tuple,list)) or len(value) != 3
+            or any(type(v) is not int or not 0 <= v <= 255 for v in value)):
         return None
-    return data
+    rgb = tuple(value)
+    return (0,0,0) if rgb == (1,1,1) else rgb
+
+
+def _rfid_tag_key(data):
+    sku = data.get('sku')
+    sku = sku.upper() if isinstance(sku,str) and re.fullmatch(r'[A-Za-z0-9._+-]{1,32}',sku) else ''
+    return (sku, data['type'].casefold(),
+            _rfid_compare_rgb(data.get('color')) if data.get('colors_rgba') else None)
+
+
+def _rfid_neighbor_reference(unit, slot, occupied):
+    """Read existing AFC metadata only; no IO, new status poll or persisted ID.
+
+    The panel's product identity and RGB are our reference. When only a
+    material and color exist, use them conservatively. A valid sensor state
+    proves filament presence, not the physical presence or identity of a tag.
+    """
+    if occupied is False:
+        return ('empty',)
+    if occupied is not True:
+        return ('unknown',)
+    try:
+        sibling = unit._reader_sibling_slot(slot)
+        lanes = [l for n,l in unit.lanes.items() if unit._get_slot(n) == sibling]
+        if len(lanes) != 1:
+            return ('unknown',)
+        lane = lanes[0]
+        vendor = getattr(lane,'spool_vendor','')
+        name = getattr(lane,'filament_name','')
+        material = getattr(lane,'material','')
+        if not isinstance(material,str) or not material.strip():
+            material = name
+        rgb = _rfid_compare_rgb(getattr(lane,'color',None))
+        if (not isinstance(material,str) or not material.strip() or rgb is None):
+            return ('unknown',)
+        return ('occupied', _rfid_catalog_sku(vendor,name) or '',
+                material.strip().casefold(), rgb)
+    except Exception:
+        return ('unknown',)
+
+
+_RFID_BASE_TYPES = frozenset(('pla','pla+','pla-cf','petg','petg-cf','abs','asa',
+                              'pc','pa','pa-cf','paht-cf','tpu','hips','pva','pp',
+                              'peba','pet','pet-cf','pbt'))
+
+
+def _rfid_neighbor_relation(reference, data):
+    """Return distinct, neighbor or unknown; never infer a UID from a SKU."""
+    if reference == ('empty',):
+        return 'distinct'
+    if not reference or reference[0] != 'occupied':
+        return 'unknown'
+    _, nsku, nmaterial, nrgb = reference
+    sku, material, rgb = _rfid_tag_key(data)
+    if rgb is None:
+        return 'unknown'
+    # Different known colors, including black normalization, suffice for
+    # product metadata comparison even when an original SKU is not in catalog.
+    if rgb != nrgb:
+        return 'distinct'
+    if nsku and sku == nsku:
+        return 'neighbor'
+    if nsku and sku:
+        # Distinguish two demonstrably different catalog products of the
+        # same color; do not treat an unknown/alternative SKU as proof.
+        profile = _rfid_catalog_profile(data)
+        if profile and _rfid_catalog_sku(profile[0],profile[1]) == sku:
+            return 'distinct'
+    if material == nmaterial or (' '+material+' ') in (' '+nmaterial+' '):
+        return 'neighbor'
+    if material in _RFID_BASE_TYPES and nmaterial in _RFID_BASE_TYPES:
+        return 'distinct'
+    return 'unknown'
+
+
+def _rfid_select_candidate(reference, candidates):
+    """Select exactly one distinct product/color, not a majority or first read."""
+    distinct, unknown, neighbors = [], 0, 0
+    for data in candidates:
+        relation = _rfid_neighbor_relation(reference, data)
+        if relation == 'distinct':
+            distinct.append(data)
+        elif relation == 'neighbor':
+            neighbors += 1
+        else:
+            unknown += 1
+    if len(distinct) == 1 and not unknown:
+        return distinct[0], 'unique candidate; neighbor profiles filtered=%d' % neighbors
+    if not distinct and neighbors and not unknown:
+        return None, 'only matching neighbor tag data; manual settings enabled'
+    if not distinct and not unknown:
+        return None, 'no valid tag'
+    return None, ('ambiguous RFID data; distinct=%d neighbor=%d unknown=%d; manual settings enabled'
+                  % (len(distinct),neighbors,unknown))
+
+
+class _InitialRFIDScan:
+    """Optional, insertion-scoped live reads alongside the native motion waiter.
+
+    Use existing CMD6 replies and the waiter's local sensor callback; no new
+    timers, no status polls, no motor commands and no synchronous wait in motion.
+    Only one current CMD68 attempt. Native dispatch still owns all request IDs
+    and health supervision; an unanswered optional read expires locally and
+    the next tick may retry with fresh motion evidence.
+    """
+    INTERVAL = .35
+    FAST_INTERVAL = .10
+    FAST_WINDOW = 1.
+    REPLY_TIMEOUT = 2.
+    STATUS_AGE = .8
+    NUDGE_MIN_REPLIES = 2
+    NO_TAG_REPLIES = 3
+
+    def __init__(self, unit, lane, ace, serial, slot):
+        self.unit, self.lane, self.ace, self.serial, self.slot = unit, lane, ace, serial, slot
+        self.now = unit.afc.reactor.monotonic
+        self.active = False
+        self.floor = None
+        self.ordinal = -1
+        self.motion_stamp = None
+        self.pending = None
+        self.last_sent = -float('inf')
+        self.fast_until = -float('inf')
+        self.last_sent_fast = False
+        self.fast_windows = self.fast_attempts = 0
+        self.collision_seen = False
+        # Classify the existing one-second fast window. No extra reads,
+        # timer, or motion is needed to decide whether it warrants a shift.
+        self.fast_epoch = None
+        self.fast_code4 = self.fast_matches = self.fast_no_tags = 0
+        self.fast_had_reply = False
+        self.fast_bad = True
+        self.pending_move_epoch = None
+        self.neighbor_nudge = 'not requested'
+        self.discarded_for_nudge = 0
+        self.move_epoch = 0
+        self.no_tag_run = 0
+        self.appeared = set()
+        self.shifted = False
+        self.restored = False
+        self.attempts = self.replies = self.timeouts = 0
+        self.codes = {}
+        # Up to 32 distinct validated product/color records; repeated reads
+        # only increment counts. No extra reads outside the existing waiter.
+        self.candidates = {}
+        self.candidate_counts = {}
+        self.neighbor = None
+        self.neighbor_occupied = None
+        self.neighbor_changed = False
+        self.data = None
+        self.reason = ''
+        self.blocked = False
+        self.stopped = False
+        self.fallback = False
+
+    def __enter__(self):
+        self.original = self.ace._handle_response
+        self.had_handler = '_handle_response' in vars(self.ace)
+        self.old_handler = vars(self.ace).get('_handle_response')
+        def handler(response):
+            try:
+                self.observe(response)
+            except Exception as exc:
+                # RFID must never interrupt native serial response handling.
+                self.stopped = True
+                self.reason = 'optional observation failed: ' + str(exc)
+            return self.original(response)
+        self.ace._handle_response = handler
+        return self
+
+    def __exit__(self, *exc):
+        if self.had_handler:
+            self.ace._handle_response = self.old_handler
+        else:
+            del self.ace._handle_response
+
+    def same_connection(self):
+        return _encoder_connection(self.unit, self.ace, self.serial)
+
+    def note_status(self, status):
+        # Occupancy and an armed Feed Assist are not a print job. The
+        # shared antenna can still report collisions; do not preclude reads.
+        rows = status.get('slots') if isinstance(status, dict) else None
+        if (not isinstance(rows, list) or len(rows) != 4
+                or any(not isinstance(r, dict) or r.get('index') != i
+                       or r.get('status') not in ('ready', 'empty')
+                       for i, r in enumerate(rows))):
+            return None
+        try:
+            sibling = self.unit._reader_sibling_slot(self.slot)
+            occupied = (rows[sibling]['status'] == 'ready' if type(sibling) is int
+                        and 0 <= sibling < len(rows) and sibling != self.slot else None)
+        except Exception:
+            occupied = None
+        reference = _rfid_neighbor_reference(self.unit,self.slot,occupied)
+        if self.neighbor is None:
+            self.neighbor = reference
+            self.neighbor_occupied = occupied
+        elif reference != self.neighbor or occupied != self.neighbor_occupied:
+            self.neighbor_changed = True
+        return rows
+
+    def collect(self, data):
+        if data is None:
+            return
+        key = _rfid_tag_key(data)
+        if key not in self.candidates:
+            if len(self.candidates) >= 32:
+                self.stopped = True
+                self.reason = 'too many distinct RFID candidates'
+                return
+            self.candidates[key] = data
+            self.candidate_counts[key] = 0
+        self.candidate_counts[key] += 1
+
+    def _matches_neighbor(self, data):
+        ref = self.neighbor
+        if data is None or not ref or ref[0] != 'occupied':
+            return False
+        key = _rfid_tag_key(data)
+        _, sku, material, rgb = ref
+        return (key[2] is not None and key[2] == rgb
+                and (not sku or key[0] == sku)
+                and (key[1] == material or (' '+key[1]+' ') in (' '+material+' ')))
+
+    def _note_scan_reply(self, code, raw, valid, moving):
+        # A tag appearing after a short genuine no-tag run while the target
+        # rotates can be its tag even if its product matches the neighbor.
+        # This is deliberately a simple inference, not a physical UID proof.
+        empty = (moving and code == 3 and raw.get('rfid') == 0
+                 and not (raw.get('sku') or raw.get('type') or raw.get('colors_rgba')))
+        if empty:
+            self.no_tag_run += 1
+        else:
+            if moving and valid is not None and self.no_tag_run >= self.NO_TAG_REPLIES:
+                self.appeared.add(_rfid_tag_key(valid))
+            self.no_tag_run = 0
+
+        # A single no-tag reply rules out the code-4-only path, but is not
+        # yet a sustained no-tag phase. Retain the window for corroboration
+        # by repeated known neighbor hits, including immediately afterwards.
+        # A real no-tag run, other error, stale response or timeout cancels
+        # both paths. No extra window or delayed motion is introduced.
+        if self.fast_epoch != self.move_epoch:
+            return
+        matches = self._matches_neighbor(valid)
+        if moving and self.last_sent_fast:
+            self.fast_had_reply = True
+        if not moving:
+            self.fast_bad = True
+        elif empty:
+            self.fast_no_tags += 1
+            if self.no_tag_run >= self.NO_TAG_REPLIES:
+                self.fast_bad = True
+        elif self.last_sent_fast:
+            if code == 4:
+                self.fast_code4 += 1
+            elif matches:
+                self.fast_matches += 1
+            else:
+                self.fast_bad = True
+        elif code != 4 and not matches:
+            self.fast_bad = True
+        elif matches and self.fast_code4+self.fast_matches+self.fast_no_tags > 0:
+            self.fast_matches += 1
+
+    def nudge_ready(self):
+        if (self.blocked or self.stopped or not self.same_connection()
+                or self.neighbor_changed or self.neighbor_occupied is not True
+                or self.shifted or self.fast_epoch != self.move_epoch
+                or self.fast_bad or not self.fast_had_reply or self.now() < self.fast_until
+                or self.pending is not None or self.appeared
+                or len(self.candidates) > 1):
+            return False
+        if self.candidates and not self._matches_neighbor(next(iter(self.candidates.values()))):
+            return False
+        # Repeated actual code 4 in the fast window, or repeated neighbor
+        # matches corroborating an actual fast reply. Not elapsed time alone.
+        return (self.fast_matches >= self.NUDGE_MIN_REPLIES
+                or (self.fast_matches == 0 and self.fast_no_tags == 0
+                    and self.fast_code4 >= self.NUDGE_MIN_REPLIES))
+
+    def start_shift(self):
+        # Pre-shift matching hits must not be used as evidence that the
+        # moving target was read after changing the antenna situation.
+        self.shifted = True
+        self.no_tag_run = 0
+        self.appeared.clear()
+        self.fast_bad = True
+
+    def choose(self):
+        # Also called after the existing final stationary checks: a still
+        # pending timely response may have arrived without any extra wait.
+        self.data = None
+        if self.blocked or self.stopped or not self.same_connection():
+            return None
+        if self.neighbor_changed:
+            self.reason = 'neighbor occupancy or metadata changed; manual settings enabled'
+            return None
+        try:
+            self.data, self.reason = _rfid_select_candidate(self.neighbor, self.candidates.values())
+            # Keep full-scan, distinct-profile selection. A single valid
+            # candidate observed after a real no-tag run may also be used
+            # with identical/unknown neighbor metadata. No extra passages,
+            # shift or UID are required; never resolve multiple candidates
+            # with this heuristic.
+            if (self.data is None and len(self.candidates) == 1
+                    and self.neighbor_occupied is not None):
+                key, candidate = next(iter(self.candidates.items()))
+                if (key in self.appeared
+                        and (_rfid_neighbor_relation(self.neighbor,candidate) != 'neighbor'
+                             or self._matches_neighbor(candidate))):
+                    self.data = candidate
+                    self.reason = 'single tag appeared after confirmed no-tag replies during feed'
+            if self.shifted and not self.restored:
+                self.data = None
+                self.reason = 'awaiting verified neighbor park restoration'
+        except Exception as exc:
+            self.stopped = True
+            self.reason = 'optional RFID selection failed: ' + str(exc)
+        return self.data
+
+    def begin_move(self, status, retract=False):
+        self.move_epoch += 1
+        self.no_tag_run = 0
+        self.fast_bad = True
+        self.note_status(status)
+        self.floor = self.ace._next_request_id
+        self.ordinal = -1
+        self.motion_stamp = None
+        self.active = not retract
+
+    def end_move(self):
+        self.active = False
+        self.motion_stamp = None
+        self.no_tag_run = 0
+        if self.now() < self.fast_until:
+            self.fast_bad = True
+
+    def observe(self, response):
+        if not self.same_connection() or not isinstance(response, dict):
+            return
+        rid = response.get('id')
+        if type(rid) is not int or not 0 <= rid <= 0xffff:
+            return
+        cmd = response.get('_cmd')
+        if cmd == 68 and self.pending is not None and rid == self.pending[0]:
+            # Native async IDs are still present before original dispatch.
+            if rid not in self.ace._async_ids or rid in self.ace._pending:
+                return
+            self.expire()
+            if self.pending is None:
+                return
+            request_epoch = self.pending_move_epoch
+            self.pending_move_epoch = None
+            self.pending = None
+            self.replies += 1
+            data = response.get('result')
+            code = _rfid_result_code(data)
+            self.codes[code] = self.codes.get(code, 0) + 1
+            self.unit.logger.debug('CC1 initial RFID %s CMD68 reply id=%d code=%s'
+                                   % (self.lane.name, rid, code), only_debug=True)
+            if (not self.blocked and not self.stopped):
+                if (response.get('code') != 0 or not isinstance(data, dict)
+                        or type(data.get('index')) is not int or data['index'] != self.slot):
+                    self.stopped = True
+                    self.reason = 'RFID response rejected or wrong slot'
+                    return
+                valid = _valid_initial_rfid(data,self.slot)
+                moving = (self.active and request_epoch == self.move_epoch
+                          and self.motion_stamp is not None
+                          and self.now()-self.motion_stamp <= self.STATUS_AGE)
+                self._note_scan_reply(code,data,valid,moving)
+                if code == 4:
+                    # Possible anticollision/CRC error; diagnostic only.
+                    # Never treat it as proof of a second physical tag.
+                    self.reason = 'RFID code 4; retry during rotation'
+                    if self.active:
+                        self.collision_seen = True
+                    # One bounded burst per normal-rate collision reply.
+                    # Fast replies never extend/re-arm it; even repeated code
+                    # 4 must return to the ordinary interval before rearming.
+                    # No timers: the existing guarded motion tick uses this
+                    # absolute deadline; no additional window or timer.
+                    if self.active and not self.last_sent_fast and self.now() >= self.fast_until:
+                        self.fast_until = self.now() + self.FAST_WINDOW
+                        self.fast_epoch = self.move_epoch
+                        self.fast_code4 = self.fast_matches = self.fast_no_tags = 0
+                        self.fast_had_reply = False
+                        self.fast_bad = not moving
+                        self.fast_windows += 1
+                        self.unit.logger.debug('CC1 initial RFID %s CMD68 code 4; fast interval 100ms for 1s'
+                                               % self.lane.name, only_debug=True)
+                elif code in (1, 2) or code is None:
+                    self.stopped = True
+                    self.reason = 'RFID request rejected or malformed'
+                else:
+                    self.collect(valid)
+            return
+        if cmd != 6 or response.get('code') != 0:
+            return
+        # Reuse the native waiter/heartbeat replies, never issue a status poll.
+        pending = rid in self.ace._pending
+        matched = (self.ace._pending_cmd.get(rid) == 6 if pending else
+                   rid in self.ace._async_ids and self.ace._quiet_request_methods.get(rid) == 'get_status')
+        if not matched:
+            return
+        rows = self.note_status(response.get('result'))
+        if not self.active or self.floor is None:
+            return
+        span = self.ace._next_request_id - self.floor
+        ordinal = (rid - self.floor) & 0xffff
+        if not self.ordinal < ordinal < span < 32768:
+            return
+        self.ordinal = ordinal
+        self.motion_stamp = (self.now() if rows is not None
+            and rows[self.slot]['status'] == 'ready'
+            and rows[self.slot].get('slot_status') == 'feeding'
+            and type(response['result'].get(RFID_FEED_KEY)) is int
+            and response['result'][RFID_FEED_KEY] == self.slot else None)
+
+    def expire(self):
+        if self.pending is not None and self.now() >= self.pending[1]:
+            # Leave native async bookkeeping intact so a late reply is routed
+            # normally. Never turn optional read timeouts into motion retries.
+            rid = self.pending[0]
+            self.pending_move_epoch = None
+            self.pending = None
+            self.no_tag_run = 0
+            self.fast_bad = True
+            self.timeouts += 1
+            self.unit.logger.debug('CC1 initial RFID %s CMD68 timeout id=%d; retry on confirmed feed'
+                                   % (self.lane.name, rid), only_debug=True)
+
+    def tick(self):
+        try:
+            self._tick()
+        except Exception as exc:
+            self.stopped = True
+            self.reason = 'optional RFID scan failed: ' + str(exc)
+
+    def _tick(self):
+        # Called only by the existing waiter after its physical path guard.
+        self.expire()
+        now = self.now()
+        fast = now < self.fast_until
+        interval = self.FAST_INTERVAL if fast else self.INTERVAL
+        if (not self.active or self.blocked or self.stopped
+                or self.pending is not None
+                or self.motion_stamp is None or now - self.motion_stamp > self.STATUS_AGE
+                or now - self.last_sent < interval
+                or not self.same_connection()):
+            return
+        # No optional RFID traffic while a print is actually running.
+        if _rfid_job_active(self.unit):
+            self.blocked = True
+            self.data = None
+            self.reason = 'print job active'
+            return
+        rid = self.ace._next_request_id & 0xffff
+        if rid in self.ace._pending or rid in self.ace._async_ids:
+            self.stopped = True
+            self.reason = 'RFID request id unavailable'
+            return
+        self.last_sent = self.now()
+        self.last_sent_fast = fast
+        self.pending = (rid, self.last_sent + self.REPLY_TIMEOUT)
+        self.pending_move_epoch = self.move_epoch
+        self.attempts += 1
+        if fast:
+            self.fast_attempts += 1
+        self.unit.logger.debug('CC1 initial RFID %s CMD68 async attempt=%d id=%d interval_ms=%d'
+                               % (self.lane.name, self.attempts, rid, 100 if fast else 350), only_debug=True)
+        try:
+            self.ace.send_command_async('filament_identify', {'index': self.slot})
+        except Exception as exc:
+            self.pending = None
+            self.pending_move_epoch = None
+            self.stopped = True
+            self.reason = 'optional RFID send failed: ' + str(exc)
+
+    def result(self):
+        self.end_move()
+        self.expire()
+        if _rfid_job_active(self.unit):
+            self.blocked = True
+            self.data = None
+            self.reason = 'print job active'
+        if self.blocked or self.stopped or not self.same_connection():
+            return None
+        if not self.candidates and self.pending is None:
+            self.fallback = True
+            try:
+                self.collect(initial_rfid(self.ace, self.slot))
+            except Exception as exc:
+                self.stopped = True
+                self.reason = 'optional RFID fallback failed: ' + str(exc)
+        # Never block to wait for an outstanding reply. Existing stationary
+        # checks may observe it; choose again immediately before publication.
+        return self.choose()
+
+    def summary(self):
+        return ('motion requests=%d replies=%d timeouts=%d codes=%s; stationary fallback=%s; '
+                'fast windows=%d fast requests=%d; last fast run code4=%d matches=%d no_tags=%d invalid=%s; '
+                'neighbor nudge=%s discarded=%d; neighbor=%s occupied=%s changed=%s; '
+                'candidates=%s appeared=%s restored=%s; %s'
+                % (self.attempts,self.replies,self.timeouts,self.codes,self.fallback,
+                   self.fast_windows,self.fast_attempts,self.fast_code4,self.fast_matches,self.fast_no_tags,self.fast_bad,
+                   self.neighbor_nudge,self.discarded_for_nudge,self.neighbor,self.neighbor_occupied,
+                   self.neighbor_changed,self.candidate_counts,sorted(self.appeared,key=repr),
+                   self.restored,self.reason or ('valid tag' if self.data else 'reply still pending at park' if self.pending else 'no valid tag')))
+
+
+def _rfid_catalog_sku(vendor, name):
+    """Readable NFC identity; ASCII and <=16 bytes for ACE RFID's custom writer.
+
+    No truncation or fuzzy matching. Ambiguity is checked across the catalog
+    by the caller. Elegoo uses the explicit, stable short prefix ELE.
+    """
+    if any(not isinstance(v, str) or not v or len(v) > 128
+           or v != v.strip() or not re.fullmatch(r'[A-Za-z0-9+._ -]+', v)
+           for v in (vendor, name)):
+        return None
+    if vendor.startswith('__') or vendor.casefold() in ('constructor', 'prototype'):
+        return None
+    prefix = 'ELE' if vendor.casefold() == 'elegoo' else vendor
+    sku = re.sub(r' +', '-', prefix + '-' + name).upper()
+    return sku if len(sku) <= 16 else None
+
+
+def _rfid_catalog_profile(data, paths=(
+        '/etc/klipper/config/filament_catalog.json',
+        '/etc/ace-fluidd-panel/web/filament_catalog.json')):
+    """Resolve a unique readable catalog SKU from a stock-format NFC tag.
+
+    Optional metadata only, using the existing user catalog if present.
+    A bad/ambiguous catalog or tag cannot create a transport failure.
+    No temperature, motion, scanner, mapping or polling changes.
+    """
+    sku = data.get('sku')
+    if (data.get('version') != 101 or not isinstance(sku, str)
+            or not re.fullmatch(r'[A-Za-z0-9._+-]{1,16}', sku)):
+        return None
+    sku = sku.upper()
+    raw = data.get('raw')
+    if not isinstance(raw, dict) or raw.get(12, raw.get('12', 0)) != 0:
+        return None
+    try:
+        def unique_pairs(pairs):
+            result = {}
+            for k, v in pairs:
+                if k in result:
+                    raise ValueError('duplicate catalog key')
+                result[k] = v
+            return result
+        for path in paths:
+            if not os.path.lexists(path):
+                continue
+            # Never silently ignore an existing customized catalog.
+            if (os.path.islink(path) or not os.path.isfile(path)
+                    or os.path.getsize(path) > 2_000_000):
+                return None
+            with open(path, 'rb') as f:
+                payload = f.read(2_000_001)
+            if len(payload) > 2_000_000:
+                return None
+            catalog = json.loads(payload.decode('utf-8'), object_pairs_hook=unique_pairs)
+            if not isinstance(catalog, dict) or not isinstance(catalog.get('Generic'), list) or not catalog['Generic']:
+                return None
+            matches = []
+            for vendor, rows in catalog.items():
+                if not isinstance(rows, list):
+                    return None
+                for row in rows:
+                    if not isinstance(row, dict):
+                        return None
+                    if _rfid_catalog_sku(vendor, row.get('name')) == sku:
+                        matches.append((vendor, row.get('name'), row.get('filament_id')))
+            if len(matches) != 1:
+                return None
+            vendor, name, fid = matches[0]
+            if any(not isinstance(v, str) or not v.strip() or len(v) > 128
+                   or v != v.strip() or not all(c.isprintable() for c in v)
+                   for v in (vendor, name)) or vendor.startswith('__') or vendor in ('constructor', 'prototype'):
+                return None
+            # The base material on the tag must agree with the catalog name;
+            # e.g. PETG -> Rapid PETG, PLA+ -> Rapid PLA+, not PLA -> PLA-CF.
+            if fid is None:
+                fid = ''
+            if (not isinstance(fid, str) or len(fid) > 128
+                    or any(c.isspace() or not c.isprintable() for c in fid)):
+                return None
+            if not isinstance(data.get('type'), str) or not data['type']:
+                return None
+            tag_type = data['type'].casefold()
+            if (' ' + tag_type + ' ') not in (' ' + name.casefold() + ' '):
+                return None
+            return vendor, name, fid
+    except (OSError, ValueError, TypeError, RecursionError, KeyError):
+        pass
+    return None
 
 
 def apply_initial_rfid(lane, data):
     if not data or lane.spool_id:
         return False
-    lane.material = data['type']
+    # Preserve explicitly assigned product identity even for unknown tags.
+    if any(getattr(lane, k, '') for k in ('spool_vendor', 'filament_name', 'filament_id')):
+        return False
+    profile = _rfid_catalog_profile(data)
+    if profile:
+        vendor, name, fid = profile
+        lane.material = name  # same value as manual panel catalog selection
+        lane.spool_vendor = vendor
+        lane.filament_name = name
+        lane.filament_id = fid
+    else:
+        lane.material = data['type']
     rgb = data.get('color')
     if data.get('colors_rgba') and isinstance(rgb, list) and len(rgb) == 3 and all(type(v) is int and 0 <= v <= 255 for v in rgb):
         lane.color = '#%02x%02x%02x' % tuple(rgb)
@@ -5914,6 +6577,58 @@ def initial_stationary_sample(unit, lane, ace, serial, loaded):
     if loaded is not None and not mask & (1 << (4*unit._get_slot(loaded))):
         raise ValueError('loaded slot no longer present')
     return status
+
+
+RFID_NEIGHBOR_SHIFT = 50
+RFID_NEIGHBOR_TOLERANCE = 5
+RFID_NEIGHBOR_SLIP_LIMIT = 5
+RFID_NEIGHBOR_PARK_TOLERANCE = 5
+
+
+class _RFIDNeighborInterrupt(Exception):
+    """Leave the native waiter; caller must verify STOP and actual travel."""
+    pass
+
+
+def _rfid_neighbor_idle_job(unit):
+    # New physical motion is opt-in by conditions, stricter than RFID reads:
+    # never change a neighbor's park during an active/paused print.
+    try:
+        fn = unit.afc.function
+        return not (fn.is_printing() or fn.in_print() or fn.is_paused()
+                    or unit.afc.error_state or unit.afc.in_toolchange)
+    except Exception:
+        return False
+
+
+def _rfid_nudge_candidate(unit, lane, rfid, loaded):
+    # Only an initially staged, physically occupied spare lane.
+    try:
+        if (not _rfid_neighbor_idle_job(unit) or not unit._operation_active
+                or rfid.blocked or rfid.stopped or rfid.neighbor_changed
+                or rfid.neighbor_occupied is not True
+                or not getattr(unit, '_cc1_auto_initial_distance', False)
+                or getattr(unit, '_cc1_supply_session', None)):
+            return None
+        slot = unit._reader_sibling_slot(unit._get_slot(lane.name))
+        if type(slot) is not int or not 0 <= slot < 4:
+            return None
+        neighbors = [l for name,l in unit.lanes.items() if unit._get_slot(name) == slot]
+        if len(neighbors) != 1:
+            return None
+        n = neighbors[0]
+        if (n is lane or n.name == loaded or n.tool_loaded or n.loaded_to_hub
+                or n.raw_load_state is not True or n.prep_state is not True
+                or (getattr(n.status,'name',None) != 'LOADED'
+                    and getattr(n.status,'value',n.status) != 'Loaded')
+                or n.name in getattr(unit, '_cc1_deferred_eject', ())
+                or initial_length(unit,n) < RFID_NEIGHBOR_SHIFT + 2*INITIAL_MOTOR_TOLERANCE
+                or not math.isfinite(unit.retract_speed) or unit.retract_speed < 1):
+            return None
+        return n
+    except Exception:
+        # Ownership/geometry unavailable: keep scanning, not a blind move.
+        return None
 
 
 def initial_feed(unit, lane, ace, serial, *, background=False):
@@ -5955,19 +6670,184 @@ def initial_feed(unit, lane, ace, serial, *, background=False):
     # The background worker already owns the independent slot. Use the
     # original native operation context, not the inter-operation wait gate.
     operation = unit._cc1_initial_native_operation if background else unit._operation
-    with operation():
+    with operation(), _InitialRFIDScan(unit, lane, ace, serial, slot) as rfid:
         started = False
         reverse = False
         previous = None
+        shifted = None
+        shifted_mm = 0
+        nudge_handled = False
+        neighbor_in_motion = None  # (slot, actual STOP method), only while uncertain
+        def neighbor_guard(n):
+            guard()
+            if (not _rfid_neighbor_idle_job(unit) or not unit._operation_active
+                    or unit.lanes.get(n.name) is not n or n.name == afc.current
+                    or not n.prep_state or n.tool_loaded or n.loaded_to_hub
+                    or (getattr(n.status,'name',None) != 'LOADED'
+                        and getattr(n.status,'value',n.status) != 'Loaded')
+                    or n.raw_load_state or rfid.neighbor_changed
+                    or n.name in getattr(unit,'_cc1_deferred_eject',())):
+                raise ValueError('RFID neighbor ownership/path changed')
+
+        def neighbor_stationary(n):
+            neighbor_guard(n)
+            target_status = stationary()
+            neighbor_status = initial_stationary_sample(unit,n,ace,serial,loaded)
+            rfid.note_status(target_status)
+            rfid.note_status(neighbor_status)
+            neighbor_guard(n)
+
+        def neighbor_rows(n):
+            neighbor_stationary(n)
+            rows = _status_read(unit,ace,lambda:neighbor_guard(n),encoder=True).get(FEED_INFO_KEY)
+            if not _valid_encoder_rows(rows):
+                raise ValueError('RFID neighbor encoder rows unavailable')
+            return [dict(r) for r in rows]
+
+        def neighbor_move(n, amount, retract):
+            # No RFID-driven extra motion while either explicit motor is
+            # active; no replay on a lost ACK. A persisted unstaged flag
+            # protects the neighbor through a restart during this transaction.
+            nonlocal neighbor_in_motion
+            ns = unit._get_slot(n.name)
+            rate = int(min(unit.retract_speed,75))  # existing eject speed ceiling
+            if type(amount) is not int or not 1 <= amount <= RFID_NEIGHBOR_SHIFT+RFID_NEIGHBOR_TOLERANCE or rate < 1:
+                raise ValueError('RFID neighbor movement outside bound')
+            before = neighbor_rows(n)
+            method = 'unwind_filament' if retract else 'feed_filament'
+            stop_method = 'stop_unwind_filament' if retract else 'stop_feed_filament'
+            params = {'index':ns,'length':amount,'speed':rate}
+            if retract:
+                params['mode'] = 'normal'
+            def path():
+                neighbor_guard(n)
+                return False
+            # A late target read crossing a neighbor movement cannot be
+            # attributed to the old antenna situation. Leave native async IDs
+            # alone, but retire any still-pending optional candidate locally.
+            rfid.expire()
+            if rfid.pending is not None:
+                rfid.pending=None
+                rfid.pending_move_epoch=None
+                rfid.discarded_for_nudge+=1
+                unit.logger.debug('CC1 initial RFID %s pending read discarded at neighbor move boundary'%
+                                  lane.name,only_debug=True)
+            neighbor_in_motion = (ns,stop_method)
+            from extras.AFC_ACE2 import ACETimeoutError
+            unit._last_move_error = None
+            sent = afc.reactor.monotonic()
+            def check():
+                neighbor_guard(n)
+                # The native waiter normally checks this fresh heartbeat;
+                # a lost ACK skips that waiter but must not hide a real
+                # firmware motor error during the recoverable RF movement.
+                if (getattr(unit,'_hw_status_time',0) or 0) > sent:
+                    frame=getattr(unit,'_cached_hw_status',None)
+                    if unit._slot_in_error(frame,ns):
+                        unit._note_move_error(frame,ns)
+                        raise ValueError('RFID neighbor firmware movement error')
+                if unit._last_move_error is not None:
+                    raise ValueError('RFID neighbor firmware movement error')
+            try:
+                ace.send_command(method,params,timeout=2.)
+            except ACETimeoutError:
+                # A lost ACK is not a reason to replay an optional move.
+                # Stop and prove the actual position below, or fail safely.
+                completed = False
+            else:
+                completed = unit._wait_for_feed_complete(ns,amount,rate,
+                             SimpleNamespace(get_toolhead_pre_sensor_state=path))
+            check()
+            if not completed:
+                _cc1_stop_verified(unit,ace,ns,stop_method,check,
+                    lambda:_cc1_stationary_read(unit,ace,ns,check,other=other))
+                unit.logger.info('CC1 initial RFID %s: optional neighbor %s %s ACK/wait recovery; checking measured travel' %
+                                 (lane.name,n.name,method))
+            first=neighbor_rows(n)
+            afc.reactor.pause(afc.reactor.monotonic()+.1)
+            second=neighbor_rows(n)
+            if (first[ns] != second[ns] or first[slot] != second[slot]
+                    or first[slot] != before[slot] or first[ns] == before[ns]):
+                raise ValueError('RFID neighbor stopped encoder position ambiguous')
+            check()
+            measured=first[ns]
+            m,e=measured['length'], -measured['decoder'] if retract else measured['decoder']
+            # The 50 mm request is a scan aid, not a required exact
+            # displacement. A shorter, independently confirmed directional
+            # movement is recoverable; even zero encoder travel is safe
+            # when the changed counters and limited motor travel prove it.
+            # Retain strict upper bounds and motor/encoder agreement.
+            if (measured['steps'] <= 0 or not 0 <= m <= amount+RFID_NEIGHBOR_TOLERANCE
+                    or not 0 <= e <= amount+RFID_NEIGHBOR_TOLERANCE
+                    or abs(m-e)>RFID_NEIGHBOR_SLIP_LIMIT):
+                raise ValueError('RFID neighbor encoder travel unsafe or unverified')
+            if abs(e-amount)>RFID_NEIGHBOR_TOLERANCE:
+                unit.logger.info('CC1 initial RFID %s: optional neighbor %s %s short (%d/%d mm); using measured displacement' %
+                                 (lane.name,n.name,method,e,amount))
+            neighbor_in_motion = None
+            return e
+
+        def do_nudge(n):
+            nonlocal shifted, shifted_mm
+            # Recheck at the actual stationary boundary, before invalidating
+            # anything. A failed eligibility check simply keeps dev12 behavior.
+            if not rfid.nudge_ready() or _rfid_nudge_candidate(unit,lane,rfid,loaded) is not n:
+                rfid.neighbor_nudge = 'skipped; neighbor no longer eligible'
+                return
+            status=stationary()
+            nstatus=initial_stationary_sample(unit,n,ace,serial,loaded)
+            rfid.note_status(status);rfid.note_status(nstatus)
+            if not rfid.nudge_ready() or _rfid_nudge_candidate(unit,lane,rfid,loaded) is not n:
+                rfid.neighbor_nudge = 'skipped; neighbor changed at boundary'
+                return
+            unit.logger.info('CC1 initial RFID %s: fast scan confirmed neighbor shift condition (code4=%d matches=%d no_tags=%d)' %
+                             (lane.name,rfid.fast_code4,rfid.fast_matches,rfid.fast_no_tags))
+            shifted=n
+            n._load_state=False
+            afc.save_vars()
+            shifted_mm=neighbor_move(n,RFID_NEIGHBOR_SHIFT,True)
+            if shifted_mm == 0:
+                # Verified zero encoder displacement: the neighbor is
+                # already parked. Do not send an unnecessary return move.
+                neighbor_stationary(n)
+                n._load_state=True
+                afc.save_vars()
+                shifted=None
+                rfid.neighbor_nudge='skipped; confirmed zero neighbor travel'
+                return
+            # Reuse the same simple no-tag/appearance rule after the
+            # measured shift; pre-shift evidence is not post-shift evidence.
+            rfid.start_shift()
+            rfid.neighbor_nudge = 'retracted %d mm'%shifted_mm
+            unit.logger.info('CC1 initial RFID %s: neighbor %s retracted %d mm'%
+                             (lane.name,n.name,shifted_mm))
+
         try:
-            def move(request, move_speed, *, gripping=False, correcting=False, retract=False):
+            def move_leg(request, move_speed, *, gripping=False, correcting=False, retract=False):
                 nonlocal started, reverse, previous
                 guard()
-                stationary()
+                before_move = stationary()
+                rfid.note_status(before_move)
                 started = True  # even a lost ACK requires a stop, never replay
                 reverse = retract
+                can_interrupt = False
+                interrupt_neighbor = None
+                move_started = None
+                baseline = previous
                 def path_changed():
+                    nonlocal interrupt_neighbor, nudge_handled
                     guard()
+                    if (can_interrupt and not gripping and not retract and not nudge_handled
+                            and rfid.nudge_ready() and rfid.motion_stamp is not None
+                            and afc.reactor.monotonic()-rfid.motion_stamp <= rfid.STATUS_AGE
+                            and afc.reactor.monotonic()-move_started >= .25):
+                        n = _rfid_nudge_candidate(unit,lane,rfid,loaded)
+                        nudge_handled = True
+                        if n is not None:
+                            interrupt_neighbor=n
+                            raise _RFIDNeighborInterrupt()
+                        rfid.neighbor_nudge='skipped; neighbor not eligible'
+                    rfid.tick()
                     return False
                 method = 'unwind_filament' if retract else 'feed_filament'
                 # First grip has no baseline in the existing normal path.
@@ -5980,9 +6860,26 @@ def initial_feed(unit, lane, ace, serial, *, background=False):
                     stationary()
                     if hit or (not correcting and not 0 < m <= request+INITIAL_MOTOR_TOLERANCE) or (not retract and e==0 and not gripping and not correcting):
                         raise ValueError('initial feed recovered travel outside envelope')
-                    return m,-e if retract else e,previous
-                if not unit._wait_for_feed_complete(slot, request, move_speed,
-                        SimpleNamespace(get_toolhead_pre_sensor_state=path_changed)):
+                    return m,-e if retract else e,previous,None
+                rfid.begin_move(before_move, retract=retract)
+                move_started = afc.reactor.monotonic()
+                can_interrupt = True
+                interrupted = False
+                try:
+                    completed = unit._wait_for_feed_complete(slot, request, move_speed,
+                        SimpleNamespace(get_toolhead_pre_sensor_state=path_changed))
+                except _RFIDNeighborInterrupt:
+                    interrupted = True
+                    completed = True
+                finally:
+                    can_interrupt = False
+                    rfid.end_move()
+                if interrupted:
+                    # Do not use the native sensor-hit success path: this is
+                    # intentional partial travel, not a reached physical sensor.
+                    _cc1_stop_verified(unit,ace,slot,'stop_feed_filament',guard,
+                        lambda:_cc1_stationary_read(unit,ace,slot,guard,other=other))
+                if not completed:
                     _cc1_finish_after_wait(unit,ace,slot,
                         'stop_unwind_filament' if retract else 'stop_feed_filament',guard,
                         path_changed,previous,request,request+max(20,math.ceil(request*.05)),other=other)
@@ -6000,8 +6897,42 @@ def initial_feed(unit, lane, ace, serial, *, background=False):
                     raise ValueError('initial feed encoder position not confirmed')
                 if not correcting and not 0 < m <= request + INITIAL_MOTOR_TOLERANCE:
                     raise ValueError('initial feed motor safety/slip limit')
+                if interrupted and (baseline is None or second == baseline
+                        or not 0 < m <= request+INITIAL_MOTOR_TOLERANCE
+                        or not 0 < e <= m+max(20,math.ceil(m*.05))):
+                    raise ValueError('RFID interrupted initial feed travel ambiguous')
                 previous = second
-                return m, e, second
+                return m, e, second, interrupt_neighbor if interrupted else None
+
+            def move(request, move_speed, *, gripping=False, correcting=False, retract=False):
+                nonlocal nudge_handled
+                m,e,second,n = move_leg(request,move_speed,gripping=gripping,
+                                        correcting=correcting,retract=retract)
+                if n is not None:
+                    left=max(0,request-m)
+                    if total_e+e>=maximum or total_e+e+left>=maximum:
+                        raise ValueError('RFID interrupted feed outside hub geometry')
+                    if left:
+                        do_nudge(n)
+                        if row()!=second:
+                            raise ValueError('RFID neighbor disturbed initial feed target')
+                        m2,e2,second,_=move_leg(left,move_speed,gripping=gripping,
+                                               correcting=correcting,retract=retract)
+                        m+=m2;e+=e2
+                    else:
+                        rfid.neighbor_nudge='skipped; forward leg already complete'
+                elif gripping and rfid.nudge_ready() and not nudge_handled and total_e+e<length:
+                    # Grip is a short finite leg; finish it normally rather
+                    # than interrupt before the first encoder baseline exists.
+                    nudge_handled=True
+                    n=_rfid_nudge_candidate(unit,lane,rfid,loaded)
+                    if n is not None:
+                        do_nudge(n)
+                        if row()!=second:
+                            raise ValueError('RFID neighbor disturbed initial grip target')
+                    else:
+                        rfid.neighbor_nudge='skipped; neighbor not eligible'
+                return m,e,second
 
             # The insert switch sits upstream of the drive gears. The first
             # motor travel may therefore be empty travel, not slipping filament.
@@ -6079,25 +7010,103 @@ def initial_feed(unit, lane, ace, serial, *, background=False):
                 check_geometry()
             if abs(total_e - length) > position_tolerance:
                 raise ValueError('initial feed encoder target not reached after bounded corrections')
-            # RFID is optional. Verify the motor/connection after the attempt.
-            data = initial_rfid(ace, slot)
+            # Keep dev2's final position/connection checks, even with no tag.
+            # Never overlap a still-pending live read with the static fallback.
+            rfid.result()
+            if rfid.collision_seen and not nudge_handled:
+                rfid.neighbor_nudge=('skipped; no remaining forward leg' if rfid.nudge_ready()
+                                     else 'skipped; fast window did not establish persistent interference')
             status = stationary()
+            rfid.note_status(status)
             if row() != second:
                 raise ValueError('unexpected motor activity during RFID read')
-            # Paired slots share one reader. A static read with its sibling
-            # occupied cannot be attributed reliably; keep native/manual data.
-            sibling = unit._reader_sibling_slot(slot)
+            rfid.expire()
+            if shifted is not None:
+                restored=neighbor_move(shifted,shifted_mm,False)
+                # Allow one finite correction of a measured short return,
+                # never a replay or a blind command. The target is already
+                # parked and its encoder row must remain unchanged.
+                if shifted_mm-restored > RFID_NEIGHBOR_PARK_TOLERANCE:
+                    if row()!=second:
+                        raise ValueError('RFID neighbor disturbed initial feed target')
+                    unit.logger.info('CC1 initial RFID %s: optional neighbor %s return short; correcting measured %d mm' %
+                                     (lane.name,shifted.name,shifted_mm-restored))
+                    restored+=neighbor_move(shifted,shifted_mm-restored,False)
+                if row()!=second:
+                    raise ValueError('RFID neighbor disturbed initial feed target')
+                neighbor_stationary(shifted)
+                if abs(restored-shifted_mm)>RFID_NEIGHBOR_PARK_TOLERANCE:
+                    # All moves are independently verified and the only
+                    # possible residual is short of the original park.
+                    # Keep that neighbor unavailable, but the now-confirmed
+                    # target can still be published with manual settings.
+                    if restored > shifted_mm:
+                        raise ValueError('RFID neighbor park restoration not confirmed')
+                    rfid.stopped=True
+                    rfid.reason='optional RFID neighbor could not regain park; manual settings enabled'
+                    rfid.neighbor_nudge='retracted %d restored %d mm; neighbor park incomplete'%(shifted_mm,restored)
+                    try:
+                        from extras.AFC_lane import AFCLaneState
+                        shifted.status=AFCLaneState.ERROR
+                    except Exception:
+                        pass
+                    unit.logger.error('CC1 RFID neighbor %s park unverified; unload and reinsert before use'%shifted.name)
+                    # Its false staging flag was already persisted before
+                    # retract. The target state is saved independently below.
+                else:
+                    # Publish the existing neighbor profile and verified
+                    # park without changing its metadata.
+                    shifted._load_state=True
+                    afc.save_vars()
+                    rfid.restored=True
+                    rfid.neighbor_nudge='retracted %d restored %d mm'%(shifted_mm,restored)
+                    unit.logger.info('CC1 initial RFID %s: neighbor %s park restored (%d/%d mm)'%
+                                     (lane.name,shifted.name,restored,shifted_mm))
+                shifted=None
             read = False
-            if sibling is None or status['slots'][sibling]['status'] == 'empty':
-                read = apply_initial_rfid(lane, data)
+            if not rfid.blocked and not rfid.stopped and not _rfid_job_active(unit):
+                try:
+                    read = apply_initial_rfid(lane, rfid.choose())
+                except Exception as exc:
+                    unit.logger.info('CC1 initial RFID %s: optional metadata unavailable (%s); manual settings enabled' %
+                                     (lane.name,exc))
+            unit.logger.info('CC1 initial RFID %s: %s' % (lane.name, rfid.summary()))
             lane._load_state = True
             if not background:
                 unit.lane_loaded(lane, force=True, gcmd='sub_command')
             lane.send_lane_data()
             afc.save_vars()
             unit.logger.info('CC1 initial feed %s: target=%dmm encoder=%dmm motor=%dmm; RFID %s' % (lane.name, length, total_e, total_m, 'read' if read else 'unavailable; manual settings enabled'))
-        except Exception:
+        except Exception as exc:
             lane._load_state = False
+            if shifted is not None:
+                # The neighbor's staging flag was already persisted false.
+                # Never guess its park or replay a possibly executed move.
+                shifted._load_state=False
+                if neighbor_in_motion is not None:
+                    ns,stop_method=neighbor_in_motion
+                    def stop_guard():
+                        if not _encoder_connection(unit,ace,serial) or unit.printer.is_shutdown():
+                            raise ValueError('RFID neighbor connection lost')
+                    try:
+                        _cc1_stop_verified(unit,ace,ns,stop_method,stop_guard,
+                            lambda:_cc1_stationary_read(unit,ace,ns,stop_guard,other=other,allow_empty=True))
+                    except Exception:
+                        if background:
+                            unit._cc1_initial_uncertain=(ace,serial,ns)
+                try:
+                    from extras.AFC_lane import AFCLaneState
+                    shifted.status=AFCLaneState.ERROR
+                except Exception:
+                    pass
+                try:
+                    afc.save_vars()
+                except Exception:
+                    pass  # do not hide the original motion failure
+                unit.logger.error('CC1 RFID neighbor %s park unverified; unload and reinsert before use'%
+                                  shifted.name)
+                exc=ValueError('%s; RFID neighbor %s park unverified; unload and reinsert'%
+                               (exc,shifted.name))
             if started and unit._ace is ace and ace.connected and ace._serial is serial:
                 try:
                     if reverse:
@@ -6119,12 +7128,11 @@ def initial_feed(unit, lane, ace, serial, *, background=False):
                         if not _stationary_target(status, slot, other):
                             raise ValueError('initial STOP not confirmed')
                 except Exception:
-                    if background:
+                    if background and getattr(unit,'_cc1_initial_uncertain',None) is None:
                         unit._cc1_initial_uncertain = (ace, serial, slot)
-            elif started and background:
+            elif started and background and getattr(unit,'_cc1_initial_uncertain',None) is None:
                 unit._cc1_initial_uncertain = (ace, serial, slot)
-            raise
-
+            raise exc
 
 
 def _initial_stop_status(unit, ace, serial):
@@ -6299,13 +7307,12 @@ def _parked_spool_metadata(unit, lane, ace, present, stationary, row):
     """
     stationary()
     slot = unit._get_slot(lane.name)
-    sibling = unit._reader_sibling_slot(slot)
     assigned = bool(lane.spool_id is not None or lane.material or lane.color or lane.weight)
     data = None
     if assigned:
         reason = 'existing spool data preserved'
-    elif sibling is not None and any(unit._get_slot(n) == sibling for n in present):
-        reason = 'shared reader occupied; manual settings enabled'
+    elif _rfid_job_active(unit):
+        reason = 'print job active; manual settings enabled'
     else:
         before = row()
         data = initial_rfid(ace, slot)
@@ -6314,6 +7321,18 @@ def _parked_spool_metadata(unit, lane, ace, present, stationary, row):
             raise ValueError('unexpected motor activity during parked RFID read')
         stationary()
         reason = 'unavailable; manual settings enabled'
+        if data is not None:
+            try:
+                sibling = unit._reader_sibling_slot(slot)
+                occupied = (any(unit._get_slot(n) == sibling for n in present)
+                            if type(sibling) is int and 0 <= sibling < 4 and sibling != slot else None)
+            except Exception:
+                occupied = None
+            reference = _rfid_neighbor_reference(unit,slot,occupied)
+            try:
+                data, reason = _rfid_select_candidate(reference, [data])
+            except Exception as exc:
+                data, reason = None, 'optional RFID selection failed: ' + str(exc)
     if not assigned:
         spool = unit.afc.spool
         if spool.next_spool_id is None:
@@ -6610,7 +7629,8 @@ def supply_save(printer, unit, session):
             raise ValueError('Configuration changed; repeat calibration')
         value = session['proposed']
         max_initial = initial_limit((value if n in old else l.dist_hub for n,l in unit.lanes.items()),
-                                    lane.hub_obj.hub_clear_move_dis)
+                                    lane.hub_obj.hub_clear_move_dis,
+                                    reserve=INITIAL_PARK_RESERVE if getattr(unit, '_cc1_auto_initial_distance', False) else 0)
         if not getattr(unit, '_cc1_auto_initial_distance', False) and unit.stage_initial_dist > max_initial:
             raise ValueError('Measured length requires shorter initial feed (maximum %d mm); no config changed' % max_initial)
         updated = raw
