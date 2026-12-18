@@ -6,6 +6,15 @@
 
 This project enables one Anycubic ACE 2 Pro (four lanes) on a CC1 using the native AFC integration in COSMOS. It extends the existing AFC widget in both Fluidd and Mainsail rather than replacing the original printer software.
 
+## Multicolour printing
+
+An articulated multicolour print and the Centauri Carbon 1 with the ACE 2 Pro.
+
+<p>
+  <img src="docs/images/prints/multicolour-print.webp" alt="Finished multicolour articulated gecko on the CC1 build plate" width="48%">
+  <img src="docs/images/prints/cc1-ace2-setup.webp" alt="Elegoo Centauri Carbon 1 with the Anycubic ACE 2 Pro and the multicolour print on its build plate" width="48%">
+</p>
+
 ## Supported system
 
 | Component | Supported baseline |
